@@ -6,6 +6,8 @@ import { User } from '../src/models/User.js';
 import { Jam } from '../src/models/Jam.js';
 import { Friendship, friendPair } from '../src/models/Friendship.js';
 import { installJamsStore } from '../test-support/jams-store.js';
+import { Notification } from '../src/models/Notification.js';
+import { installMemoryModel } from '../test-support/memory-model.js';
 
 process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
 const { createApp } = await import('../src/app.js');
@@ -21,6 +23,7 @@ async function setup(t) {
   t.mock.method(Friendship, 'findOne', filter => ({ lean: async () =>
     filter.status === 'accepted' && friendships.has(filter.pair) ? { status: 'accepted' } : null }));
   const stored = installJamsStore(t, Jam);
+  installMemoryModel(t, Notification);
   const server = createApp().listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => { server.closeAllConnections(); server.close(); });

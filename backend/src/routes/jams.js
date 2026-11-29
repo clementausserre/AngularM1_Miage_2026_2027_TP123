@@ -3,6 +3,7 @@ import { isObjectIdOrHexString } from 'mongoose';
 import { Jam } from '../models/Jam.js';
 import { User } from '../models/User.js';
 import { Friendship, friendPair } from '../models/Friendship.js';
+import { notify } from '../services/notify.js';
 
 const includes = (ids, id) => ids.some(value => String(value) === String(id));
 
@@ -21,10 +22,12 @@ async function publicJams(rows, me, detail = false) {
 }
 
 // Conditional writes serialize invitation, acceptance, departure and closure races.
-async function save(row, changes, res) {
+// `afterSave` runs only when the write succeeded, before the 204 response.
+async function save(row, changes, res, afterSave) {
   const updated = await Jam.findOneAndUpdate({ _id: row._id, active: true, version: row.version },
     { $set: changes, $inc: { version: 1 } }, { new: true, runValidators: true });
   if (!updated) { res.status(409).json({ message: 'La jam a changé. Actualisez puis réessayez.' }); return; }
+  await afterSave?.();
   res.sendStatus(204);
 }
 
@@ -90,7 +93,8 @@ export function jamsRouter(auth) {
       if (row.participantIds.length + row.invitedIds.length >= 20) {
         return res.status(409).json({ message: 'La jam est limitée à 20 participants, invitations comprises.' });
       }
-      await save(row, { invitedIds: [...row.invitedIds, userId] }, res);
+      await save(row, { invitedIds: [...row.invitedIds, userId] }, res,
+        () => notify({ recipient: userId, actor: req.auth.sub, type: 'jam_invitation', target: row._id }));
     } catch (error) { next(error); }
   });
   router.put('/:id/membership', async (req, res, next) => {

@@ -6,6 +6,8 @@ import { User } from '../src/models/User.js';
 import { FriendCode, ensureFriendCode, generateFriendCode } from '../src/models/FriendCode.js';
 import { Friendship, friendPair } from '../src/models/Friendship.js';
 import { installFriendsStore } from '../test-support/friends-store.js';
+import { Notification } from '../src/models/Notification.js';
+import { installMemoryModel } from '../test-support/memory-model.js';
 
 process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
 const { createApp } = await import('../src/app.js');
@@ -25,6 +27,7 @@ test('friends HTTP lifecycle, privacy, validation and concurrent requests (simul
   }));
   const { query, codes } = installFriendsStore({ FriendCode, Friendship, users });
   t.mock.method(User, 'findById', id => query(() => users.get(String(id)) ?? null));
+  installMemoryModel(t, Notification);
   const server = createApp().listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => { server.closeAllConnections(); server.close(); });

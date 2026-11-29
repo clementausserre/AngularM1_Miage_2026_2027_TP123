@@ -394,3 +394,51 @@ pagination invalide ; `401` session absente/invalide/révoquée ; `404`
 conversation inaccessible ou identifiant invalide, ami inexistant ou non accepté ;
 `409` envoi alors que l'amitié a été retirée ; `500` erreur interne ; `503`
 vérification de session indisponible.
+
+## Réseau social — Notifications
+
+Base `/api/notifications`. Toutes les routes exigent un JWT et une session
+valide, avec `Cache-Control: private, no-store`. Le destinataire vient du JWT :
+chacun ne voit et ne modifie que ses propres notifications. Mise à jour par
+polling HTTP : aucun WebSocket.
+
+| Méthode | Route | Paramètres / corps | Succès |
+|---|---|---|---|
+| GET | `/` | Query `page` entier 1..100000 (défaut 1) | `200 Page<Notification>`, 20 éléments par page |
+| GET | `/summary` | Aucun | `200 {unread}` : nombre de notifications non lues |
+| PUT | `/read-all` | Aucun corps | `204` : toutes les notifications non lues deviennent lues |
+| PUT | `/:id/read` | Identifiant MongoDB, aucun corps | `204` : notification lue (idempotent) |
+
+`Notification` est `{id, type, actor:{id,name}, targetId, createdAt, read}`.
+`actor` est la personne à l'origine de l'événement (`Compte supprimé` si son
+compte n'existe plus). `targetId` identifie l'objet concerné, ou `null`. La liste
+est triée par date puis identifiant décroissants. Les query inconnues sont ignorées.
+
+Événements notifiés (créés par le serveur, jamais par le client) :
+
+| `type` | Déclencheur | Destinataire | `targetId` |
+|---|---|---|---|
+| `friend_request` | `POST /api/friends/requests` réussi | personne invitée | relation d'amitié |
+| `friend_accepted` | `PUT /api/friends/:id/accept` réussi | auteur de la demande | relation d'amitié |
+| `jam_invitation` | `POST /api/jams/:id/invitations` réussi | ami invité | jam |
+
+On ne se notifie jamais soi-même. Une notification est un effet secondaire :
+si sa création échoue, l'erreur est journalisée et l'action d'origine réussit
+quand même (aucun changement des réponses des routes amis et jams). Une demande
+refusée (409, 404...) ne crée pas de notification. Les notifications restent
+dans l'historique même si l'objet concerné est ensuite retiré (demande annulée,
+jam fermée) ; le client oriente alors vers la page correspondante.
+
+Marquer comme lue conserve la date de première lecture. `read-all` ne modifie
+que les notifications non lues du compte connecté.
+
+La collection `notifications` stocke `recipientId`, `actorId`, `type`, `targetId`,
+`readAt` (`null` tant que non lue) et les dates. Index : `{recipientId, createdAt,
+_id}` pour la liste, `{recipientId, readAt}` pour le compteur, et un index TTL
+sur `createdAt` qui supprime automatiquement les notifications après 90 jours.
+Les index sont préparés au démarrage.
+
+Erreurs JSON `{message}` : `400` pagination invalide ; `401` session
+absente/invalide/révoquée ; `404` notification absente, d'un autre compte ou
+identifiant invalide ; `500` erreur interne ; `503` vérification de session
+indisponible.

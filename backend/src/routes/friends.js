@@ -3,6 +3,7 @@ import { isObjectIdOrHexString } from 'mongoose';
 import { User } from '../models/User.js';
 import { FriendCode, ensureFriendCode } from '../models/FriendCode.js';
 import { Friendship, friendPair } from '../models/Friendship.js';
+import { notify } from '../services/notify.js';
 
 function validateCode(req, res, next) {
   const raw = req.body?.code;
@@ -73,6 +74,7 @@ export function friendsRouter(auth) {
       const target = await findTarget(req, res);
       if (!target) return;
       const relation = await Friendship.create({ pair: friendPair(req.auth.sub, target._id), requester: req.auth.sub, recipient: target._id });
+      await notify({ recipient: target._id, actor: req.auth.sub, type: 'friend_request', target: relation._id });
       res.status(201).json({ id: relation.id, status: relation.status });
     } catch (error) {
       if (error.code === 11000) return res.status(409).json({ message: 'Une relation existe déjà. Actualisez vos demandes reçues et envoyées.' });
@@ -88,6 +90,7 @@ export function friendsRouter(auth) {
       const result = await Friendship.findOneAndUpdate({ _id: req.params.id, recipient: req.auth.sub, status: 'pending' },
         { $set: { status: 'accepted' } }, { new: true, runValidators: true });
       if (!result) return res.status(404).json({ message: 'Demande indisponible. Actualisez la liste.' });
+      await notify({ recipient: result.requester, actor: req.auth.sub, type: 'friend_accepted', target: result._id });
       res.sendStatus(204);
     } catch (error) { next(error); }
   });

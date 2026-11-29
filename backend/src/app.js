@@ -14,6 +14,7 @@ import { friendsRouter } from './routes/friends.js';
 import { playlistsRouter } from './routes/playlists.js';
 import { jamsRouter } from './routes/jams.js';
 import { messagesRouter } from './routes/messages.js';
+import { notificationsRouter } from './routes/notifications.js';
 
 // Ce secret reste côté serveur. Il ne doit jamais être copié dans Angular.
 const SECRET = readJwtSecret();
@@ -96,6 +97,7 @@ export function createApp() {
   app.use('/api/playlists', playlistsRouter(auth));
   app.use('/api/jams', jamsRouter(auth));
   app.use('/api/conversations', messagesRouter(auth));
+  app.use('/api/notifications', notificationsRouter(auth));
 
   /** Endpoint public utilisé pour vérifier que l'API répond. */
   app.get("/api/health", (_req, res) => {

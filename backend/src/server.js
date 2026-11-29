@@ -7,6 +7,7 @@ import { Playlist } from './models/Playlist.js';
 import { Jam } from './models/Jam.js';
 import { Conversation } from './models/Conversation.js';
 import { Message } from './models/Message.js';
+import { Notification } from './models/Notification.js';
 
 // Le port et l'URI viennent de l'environnement du backend, jamais d'Angular.
 const port = process.env.PORT || 3000;
@@ -55,7 +56,7 @@ try {
 }
 
 // Unique indexes must exist before accepting concurrent friend requests or code allocations.
-await Promise.all([FriendCode.init(), Friendship.init(), Playlist.init(), Jam.init(), Conversation.init(), Message.init()]);
+await Promise.all([FriendCode.init(), Friendship.init(), Playlist.init(), Jam.init(), Conversation.init(), Message.init(), Notification.init()]);
 const server = createApp().listen(port, () => {
   console.log(`Guitar Practice Cloud API: http://localhost:${port}/api/health`);
 });
