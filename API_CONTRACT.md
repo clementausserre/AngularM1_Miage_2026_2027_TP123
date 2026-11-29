@@ -421,6 +421,7 @@ est triée par date puis identifiant décroissants. Les query inconnues sont ign
 | `friend_request` | `POST /api/friends/requests` réussi | personne invitée | relation d'amitié |
 | `friend_accepted` | `PUT /api/friends/:id/accept` réussi | auteur de la demande | relation d'amitié |
 | `jam_invitation` | `POST /api/jams/:id/invitations` réussi | ami invité | jam |
+| `like` | `PUT /api/tracks/:id/like` qui crée un like | propriétaire du morceau | morceau |
 
 On ne se notifie jamais soi-même. Une notification est un effet secondaire :
 si sa création échoue, l'erreur est journalisée et l'action d'origine réussit
@@ -488,3 +489,42 @@ La collection `plays` stocke `userId`, `trackId`, `trackOwnerId`,
 Erreurs JSON `{message}` : `400` morceau, durée, période ou fuseau invalide ;
 `401` session absente/invalide/révoquée ; `404` morceau inexistant ou d'un autre
 compte ; `500` erreur interne ; `503` vérification de session indisponible.
+
+## Réseau social — Likes
+
+Toutes les routes exigent un JWT et une session valide, avec `Cache-Control:
+private, no-store`. Le lecteur vient du JWT. L'accès à un morceau passe par un
+point de contrôle unique (`backend/src/services/track-access.js`) : aujourd'hui
+seul le propriétaire voit et aime ses morceaux ; quand la visibilité des pistes
+sera ajoutée, l'élargir à cet endroit suffit pour que likes et notifications
+fonctionnent entre amis. Un morceau invisible est indistinguable d'un morceau
+absent (404).
+
+| Méthode | Route | Paramètres / corps | Succès |
+|---|---|---|---|
+| PUT | `/api/tracks/:id/like` | Aucun corps | `200 LikeState` : le morceau est aimé (idempotent) |
+| DELETE | `/api/tracks/:id/like` | Aucun corps | `200 LikeState` : le like est retiré (idempotent) |
+| GET | `/api/likes/summary` | Query `trackIds` : 1 à 50 identifiants séparés par des virgules | `200 {items: LikeState[]}` |
+| GET | `/api/likes` | Query `page` entier 1..100000 (défaut 1) | `200 Page<{track: Track, likedAt}>`, 12 par page |
+
+`LikeState` est `{trackId, likes, liked}` : nombre total de likes du morceau et
+état pour l'utilisateur connecté. Le résumé ignore les doublons, conserve l'ordre
+demandé et omet les morceaux invisibles. La liste « Titres likés » est triée du
+like le plus récent au plus ancien ; un morceau devenu invisible reste compté
+dans `total` mais n'est pas exposé.
+
+Un like crée une notification `like` pour le propriétaire du morceau, uniquement
+à sa création (aimer à nouveau ne renotifie pas) et jamais pour soi-même. Deux
+likes simultanés de la même personne ne comptent qu'une fois (index unique
+`{userId, trackId}`). Supprimer un morceau (`DELETE /api/tracks/:id`) supprime
+aussi ses likes ; un échec de ce nettoyage est journalisé sans empêcher la
+suppression.
+
+La collection `likes` stocke `userId`, `trackId`, `trackOwnerId` et `createdAt`,
+indexée par `{userId, trackId}` (unique), `{trackId}` et `{userId, createdAt,
+_id}`. Les index sont préparés au démarrage.
+
+Erreurs JSON `{message}` : `400` `trackIds` absent, invalide ou de plus de 50
+identifiants, pagination invalide ; `401` session absente/invalide/révoquée ;
+`404` morceau inexistant, invisible ou identifiant invalide ; `500` erreur
+interne ; `503` vérification de session indisponible.

@@ -16,6 +16,8 @@ import { jamsRouter } from './routes/jams.js';
 import { messagesRouter } from './routes/messages.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { playsRouter } from './routes/plays.js';
+import { likesRouter } from './routes/likes.js';
+import { Like } from './models/Like.js';
 
 // Ce secret reste côté serveur. Il ne doit jamais être copié dans Angular.
 const SECRET = readJwtSecret();
@@ -100,6 +102,7 @@ export function createApp() {
   app.use('/api/conversations', messagesRouter(auth));
   app.use('/api/notifications', notificationsRouter(auth));
   app.use('/api/plays', playsRouter(auth));
+  app.use('/api', likesRouter(auth));
 
   /** Endpoint public utilisé pour vérifier que l'API répond. */
   app.get("/api/health", (_req, res) => {
@@ -341,6 +344,10 @@ export function createApp() {
         console.warn(`[tracks] Suppression impossible : ${req.params.id}`);
         return res.status(404).json({ message: "Piste inconnue" });
       }
+
+      // Les likes d'un morceau supprimé n'ont plus d'objet ; un échec n'empêche pas la suppression.
+      await Like.deleteMany({ trackId: track._id }).catch(error =>
+        console.error('[tracks] Nettoyage des likes impossible', { name: error.name }));
 
       const cleaned = await removeFiles([
         path.join(UPLOADS, track.storedName),

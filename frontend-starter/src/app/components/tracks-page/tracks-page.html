@@ -3,6 +3,7 @@
     <p class="eyebrow">MA BIBLIOTHÈQUE</p>
     <h1 id="library-title">Mes morceaux</h1>
     <p class="intro">Importez vos accompagnements et retrouvez le plaisir de jouer.</p>
+    <a class="likes-link" routerLink="/likes">Titres likés →</a>
     <svg class="heading-wave" width="228" height="68" viewBox="0 0 228 68" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true" focusable="false">
       <path d="M5 31v6 M15 24v20 M25 16v36 M35 27v14 M45 10v48 M55 20v28 M65 29v10 M75 17v34 M85 5v58 M95 22v24 M105 31v6 M115 18v32 M125 12v44 M135 26v16 M145 18v32 M155 30v8 M165 23v22 M175 14v40 M185 27v14 M195 21v26 M205 30v8" />
       <circle cx="220" cy="34" r="2.5" fill="currentColor" stroke="none" />
@@ -94,6 +95,7 @@
                       }
                     </dl>
                   </details>
+                  <app-like-button [trackId]="track.id" [trackTitle]="track.title" />
                   <button class="delete-button" type="button" (click)="requestDelete(track, deleteDialog)"
                     [disabled]="deleting()" [attr.aria-label]="'Supprimer ' + track.title" title="Supprimer le morceau">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

@@ -21,6 +21,7 @@ export const routes: Routes = [
   { path: 'playlists/:id', component: PlaylistsPageComponent, canActivate: [authGuard] },
   { path: 'messages', loadComponent: () => import('./components/messages-page/messages-page').then(module => module.MessagesPageComponent), canActivate: [authGuard] },
   { path: 'messages/:id', loadComponent: () => import('./components/messages-page/messages-page').then(module => module.MessagesPageComponent), canActivate: [authGuard] },
+  { path: 'likes', loadComponent: () => import('./components/likes-page/likes-page').then(module => module.LikesPageComponent), canActivate: [authGuard] },
   { path: 'stats', loadComponent: () => import('./components/stats-page/stats-page').then(module => module.StatsPageComponent), canActivate: [authGuard] },
   { path: '**', redirectTo: 'tracks' },
 ];

@@ -1,0 +1,44 @@
+<section aria-labelledby="likes-title">
+  <div class="heading">
+    <p class="eyebrow">MA BIBLIOTHÈQUE</p>
+    <h1 id="likes-title">Titres likés</h1>
+    <p>Les morceaux que vous avez aimés, du plus récent au plus ancien. Retirer un « J’aime » ne supprime pas le morceau.</p>
+  </div>
+
+  <div class="toolbar">
+    <a routerLink="/tracks">← Mes morceaux</a>
+    <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
+  </div>
+
+  @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+  @if (loading() && !items().length) { <p role="status">Chargement…</p> }
+
+  <ul class="list">
+    @for (item of items(); track item.track.id) {
+      <li class="row">
+        <app-track-cover [trackId]="item.track.id" [version]="item.track.cover?.version ?? null" [compact]="true" />
+        <div class="info">
+          <strong>{{ item.track.title }}</strong>
+          <small>Aimé le {{ likedOn(item.likedAt) }}</small>
+        </div>
+        <button type="button" class="secondary" (click)="play(item.track)" [attr.aria-label]="'Écouter ' + item.track.title">Écouter</button>
+        <app-like-button [trackId]="item.track.id" [trackTitle]="item.track.title" />
+      </li>
+    } @empty {
+      @if (!loading() && !error()) {
+        <li class="empty">
+          <h2>Aucun titre liké pour le moment</h2>
+          <p>Touchez le cœur d’un morceau dans <a routerLink="/tracks">votre bibliothèque</a> pour le retrouver ici.</p>
+        </li>
+      }
+    }
+  </ul>
+
+  @if (pages() > 1) {
+    <nav class="pager" aria-label="Pagination des titres likés">
+      <button type="button" class="secondary" (click)="go(page() - 1)" [disabled]="loading() || page() <= 1">Précédent</button>
+      <span>{{ page() }} / {{ pages() }}</span>
+      <button type="button" class="secondary" (click)="go(page() + 1)" [disabled]="loading() || page() >= pages()">Suivant</button>
+    </nav>
+  }
+</section>

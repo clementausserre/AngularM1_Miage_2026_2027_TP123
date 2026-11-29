@@ -115,3 +115,6 @@ dt { color: #52685f; } dd { margin: 0; }
 @media (max-width: 850px) { .library-layout { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .track-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .track-card, .play-icon { transition: none; } .track-card:hover { transform: none; } }
+/* Lien vers les titres likés, lisible sur le bandeau vert. */
+.likes-link { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 44px; color: #f7fbf8; font-size: 13px; font-weight: 600; }
+.likes-link:focus-visible { outline: 2px solid #cee8db; outline-offset: 3px; }

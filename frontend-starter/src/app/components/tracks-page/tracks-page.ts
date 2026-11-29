@@ -11,13 +11,15 @@ import { PlayerService } from '../../shared/services/player.service';
 import { TrackService } from '../../shared/services/track.service';
 import { CoverPickerComponent } from '../cover-picker/cover-picker';
 import { TrackCoverComponent } from '../track-cover/track-cover';
+import { LikeButtonComponent } from '../like-button/like-button';
+import { RouterLink } from '@angular/router';
 import { CoverEditorComponent } from '../cover-editor/cover-editor';
 import { AddToPlaylistComponent } from '../add-to-playlist/add-to-playlist';
 import { coverFileError } from '../../shared/utils/cover-file';
 import { uploadErrorMessage } from '../../shared/utils/upload-error-message';
 
 @Component({
-  imports: [ReactiveFormsModule, CoverPickerComponent, TrackCoverComponent, CoverEditorComponent, AddToPlaylistComponent],
+  imports: [ReactiveFormsModule, RouterLink, CoverPickerComponent, TrackCoverComponent, CoverEditorComponent, AddToPlaylistComponent, LikeButtonComponent],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })

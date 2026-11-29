@@ -17,6 +17,7 @@ const { createApp } = await import('../src/app.js');
 const { Track } = await import('../src/models/Track.js');
 const { User } = await import('../src/models/User.js');
 const { UPLOADS, COVERS } = await import('../src/middleware/track-upload.js');
+const { Like } = await import('../src/models/Like.js');
 
 test('authenticated cover lifecycle with real multipart, images and disk, simulated MongoDB', async t => {
   const ownerId = new mongoose.Types.ObjectId();
@@ -46,6 +47,8 @@ test('authenticated cover lifecycle with real multipart, images and disk, simula
     track.cover = update.$set.cover;
     return snapshot(track);
   });
+  // Supprimer un morceau nettoie aussi ses likes (collection simulée, sans Atlas).
+  t.mock.method(Like, 'deleteMany', async () => ({ deletedCount: 0 }));
   t.mock.method(Track, 'findOneAndDelete', filter => ({ select: async () => {
     const track = tracks.get(String(filter._id));
     if (!matches(track, filter)) return null;

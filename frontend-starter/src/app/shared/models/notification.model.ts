@@ -1,6 +1,6 @@
 import { FriendPerson } from './friend.model';
 
-export type NotificationType = 'friend_request' | 'friend_accepted' | 'jam_invitation';
+export type NotificationType = 'friend_request' | 'friend_accepted' | 'jam_invitation' | 'like';
 
 /** Notification telle que renvoyée par `GET /api/notifications`. */
 export interface AppNotification {

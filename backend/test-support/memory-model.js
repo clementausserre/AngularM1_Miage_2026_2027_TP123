@@ -126,7 +126,10 @@ export function installMemoryModel(t, Model, { unique = [] } = {}) {
       skip: n => { skip = n; return chain; },
       limit: n => { limit = n; return chain; },
       select: () => chain, populate: () => chain, lean: () => result(), exec: () => result(),
+      // Comme une Query Mongoose : utilisable avec await, .then(), .catch() et .finally().
       then: (resolve, reject) => result().then(resolve, reject),
+      catch: reject => result().catch(reject),
+      finally: callback => result().finally(callback),
     };
     return chain;
   };

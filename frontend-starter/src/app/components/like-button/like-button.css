@@ -1,0 +1,7 @@
+:host { display: inline-flex; }
+.like { display: inline-flex; align-items: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 0 10px; border: 1px solid #dce6e1; border-radius: 10px; background: white; color: #52685f; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.like:hover { color: #a2324d; border-color: #e7c3cc; }
+.like.liked { color: #a2324d; border-color: #e7c3cc; background: #fdf3f5; }
+.like:disabled { opacity: 0.6; cursor: wait; }
+.like:focus-visible { outline: 2px solid #1d755e; outline-offset: 2px; }
+.count { font-variant-numeric: tabular-nums; }
