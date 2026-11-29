@@ -103,6 +103,7 @@ export class NotificationsNavComponent {
       case 'friend_accepted': return `${name} a accepté votre demande d’ami`;
       case 'jam_invitation': return `${name} vous invite à rejoindre sa jam`;
       case 'like': return `${name} a aimé votre morceau`;
+      case 'comment': return `${name} a commenté votre morceau`;
       // Un type ajouté plus tard côté serveur reste affichable par une ancienne version du client.
       default: return `Nouvelle activité de ${name}`;
     }
@@ -110,7 +111,7 @@ export class NotificationsNavComponent {
 
   /** Page à ouvrir : un invité ne peut pas encore voir le détail de la jam, d'où la liste des invitations. */
   link(item: AppNotification): string {
-    if (item.type === 'like') return '/tracks';
+    if (item.type === 'like' || item.type === 'comment') return '/tracks';
     return item.type === 'jam_invitation' ? '/jams' : '/friends';
   }
 

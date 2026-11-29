@@ -7,6 +7,7 @@ import { User } from '../src/models/User.js';
 import { Track, publicTrack } from '../src/models/Track.js';
 import { Like } from '../src/models/Like.js';
 import { Notification } from '../src/models/Notification.js';
+import { Comment } from '../src/models/Comment.js';
 import { trackAccess } from '../src/services/track-access.js';
 import { parseTrackIds, SUMMARY_MAX_TRACKS } from '../src/routes/likes.js';
 import { installMemoryModel } from '../test-support/memory-model.js';
@@ -23,6 +24,7 @@ async function setup(t) {
   const tracks = installMemoryModel(t, Track);
   const likes = installMemoryModel(t, Like, { unique: [['userId', 'trackId']] });
   const notifications = installMemoryModel(t, Notification);
+  installMemoryModel(t, Comment); // la suppression d'un morceau nettoie aussi ses commentaires
   const addTrack = async (ownerId, title) => (await Track.create({ ownerId, title, originalName: `${title}.mp3`,
     storedName: `${crypto.randomUUID()}.mp3`, mimeType: 'audio/mpeg', size: 1000 })).id;
   /** Simule la future visibilité de Clément : Bruno (ami d'Alice) voit les pistes d'Alice. */

@@ -14,13 +14,17 @@ audio::-webkit-media-controls-enclosure { background-color: #103d31; }
 .queue-hint svg { flex-shrink: 0; }
 p { color: #ffd1c8; overflow-wrap: anywhere; margin: 8px 0; font-size: 12px; }
 button { min-height: 44px; font: inherit; font-size: 12px; border: 1px solid #477564; border-radius: 999px; color: #e3f0e8; background: #204e40; }
-.close { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; background: transparent; font-weight: 600; }
+.actions { display: flex; align-items: center; gap: 8px; }
+.comments-toggle[aria-expanded='true'] { background: #2a5b49; }
+/* Panneau des commentaires, ouvert au-dessus du lecteur et aligné sur son bord droit. */
+.comments-popover { position: absolute; right: max(0px, calc((100% - 1120px) / 2)); bottom: calc(100% + 8px); width: min(420px, 100%); }
+.close, .comments-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; background: transparent; font-weight: 600; }
 button:hover { background: #2a5b49; }
 button:focus-visible, audio:focus-visible { outline: 2px solid #cee8db; outline-offset: 3px; }
 @media (max-width: 650px) {
   .player { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px; }
   .controls { grid-column: 1 / -1; grid-row: 2; }
-  .close { grid-column: 2; grid-row: 1; }
+  .actions { grid-column: 2; grid-row: 1; }
   app-track-cover { width: 40px; }
   .queue-hint { margin-inline: 8px; font-size: 10px; }
 }

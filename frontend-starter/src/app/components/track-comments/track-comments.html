@@ -1,0 +1,47 @@
+<section class="panel" aria-labelledby="comments-title">
+  <div class="head">
+    <h2 id="comments-title">Commentaires <span class="count">({{ total() }})</span></h2>
+    <div class="head-actions">
+      <button type="button" class="link" (click)="load()" [disabled]="loading()">Actualiser</button>
+      <button type="button" class="link" (click)="closed.emit()" aria-label="Fermer les commentaires">Fermer</button>
+    </div>
+  </div>
+  <p class="hint">{{ trackTitle() }}</p>
+
+  @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+  @if (loading() && !comments().length) { <p role="status" class="hint">Chargement…</p> }
+
+  <ol class="list" aria-label="Commentaires du morceau">
+    @for (comment of comments(); track comment.id) {
+      <li [class.now]="isNow(comment)" [attr.aria-current]="isNow(comment) ? 'time' : null">
+        @if (comment.timestampSeconds !== null) {
+          <button type="button" class="time" (click)="seek.emit(comment.timestampSeconds)"
+                  [attr.aria-label]="'Aller à ' + format(comment.timestampSeconds)">{{ format(comment.timestampSeconds) }}</button>
+        } @else {
+          <span class="time general">Morceau</span>
+        }
+        <div class="content">
+          <strong>{{ comment.mine ? 'Vous' : comment.author.name }}</strong>
+          <p>{{ comment.body }}</p>
+        </div>
+        @if (comment.canDelete) {
+          <button type="button" class="link danger" (click)="remove(comment)"
+                  [attr.aria-label]="'Supprimer le commentaire de ' + (comment.mine ? 'vous' : comment.author.name)">Supprimer</button>
+        }
+      </li>
+    } @empty {
+      @if (!loading() && !error()) { <li class="empty">Aucun commentaire. Soyez le premier à réagir à un passage !</li> }
+    }
+  </ol>
+  @if (truncated()) { <p class="hint">Seuls les 200 premiers commentaires sont affichés.</p> }
+
+  <form (submit)="$event.preventDefault(); send()">
+    <label for="comment-body" class="visually-hidden">Votre commentaire</label>
+    <textarea id="comment-body" [formControl]="body" rows="2" [attr.maxlength]="maxLength"
+              placeholder="Réagissez à ce passage…" (focus)="startComposing()" (input)="startComposing()"></textarea>
+    <div class="form-row">
+      <label class="attach"><input type="checkbox" [formControl]="attachTime" /> À {{ format(composeTime()) }}</label>
+      <button type="submit" [disabled]="sending() || !body.value.trim()">{{ sending() ? 'Envoi…' : 'Publier' }}</button>
+    </div>
+  </form>
+</section>

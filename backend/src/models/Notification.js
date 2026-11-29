@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
-/** Types d'événements notifiés. Les commentaires s'ajouteront ici. */
-export const NOTIFICATION_TYPES = ['friend_request', 'friend_accepted', 'jam_invitation', 'like'];
+/** Types d'événements notifiés. */
+export const NOTIFICATION_TYPES = ['friend_request', 'friend_accepted', 'jam_invitation', 'like', 'comment'];
 export const NOTIFICATION_TTL_DAYS = 90;
 
 const schema = new mongoose.Schema({

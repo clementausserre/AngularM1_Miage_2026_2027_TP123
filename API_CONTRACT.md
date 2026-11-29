@@ -422,6 +422,7 @@ est triée par date puis identifiant décroissants. Les query inconnues sont ign
 | `friend_accepted` | `PUT /api/friends/:id/accept` réussi | auteur de la demande | relation d'amitié |
 | `jam_invitation` | `POST /api/jams/:id/invitations` réussi | ami invité | jam |
 | `like` | `PUT /api/tracks/:id/like` qui crée un like | propriétaire du morceau | morceau |
+| `comment` | `POST /api/tracks/:id/comments` réussi | propriétaire du morceau | morceau |
 
 On ne se notifie jamais soi-même. Une notification est un effet secondaire :
 si sa création échoue, l'erreur est journalisée et l'action d'origine réussit
@@ -517,7 +518,7 @@ Un like crée une notification `like` pour le propriétaire du morceau, uniqueme
 à sa création (aimer à nouveau ne renotifie pas) et jamais pour soi-même. Deux
 likes simultanés de la même personne ne comptent qu'une fois (index unique
 `{userId, trackId}`). Supprimer un morceau (`DELETE /api/tracks/:id`) supprime
-aussi ses likes ; un échec de ce nettoyage est journalisé sans empêcher la
+aussi ses likes (et ses commentaires) ; un échec de ce nettoyage est journalisé sans empêcher la
 suppression.
 
 La collection `likes` stocke `userId`, `trackId`, `trackOwnerId` et `createdAt`,
@@ -528,3 +529,41 @@ Erreurs JSON `{message}` : `400` `trackIds` absent, invalide ou de plus de 50
 identifiants, pagination invalide ; `401` session absente/invalide/révoquée ;
 `404` morceau inexistant, invisible ou identifiant invalide ; `500` erreur
 interne ; `503` vérification de session indisponible.
+
+## Réseau social — Commentaires horodatés
+
+Toutes les routes exigent un JWT et une session valide, avec `Cache-Control:
+private, no-store`. Comme les likes, l'accès au morceau passe par
+`backend/src/services/track-access.js` (propriétaire seul pour l'instant) : un
+morceau invisible est indistinguable d'un morceau absent (404).
+
+| Méthode | Route | Paramètres / corps | Succès |
+|---|---|---|---|
+| GET | `/api/tracks/:id/comments` | Aucun | `200 {items: Comment[], total, truncated}` |
+| POST | `/api/tracks/:id/comments` | JSON `{body, timestampSeconds?}` | `201 Comment` |
+| DELETE | `/api/comments/:id` | Aucun corps | `204` : auteur du commentaire ou propriétaire du morceau |
+
+`Comment` est `{id, author:{id,name}, body, timestampSeconds, createdAt, mine,
+canDelete}`. `body` contient 1 à 500 caractères après trim. `timestampSeconds`
+est l'instant du morceau commenté, nombre de 0 à 86400 arrondi au dixième, ou
+`null` (absent) pour un commentaire sur le morceau entier. `mine` indique si
+l'utilisateur connecté en est l'auteur ; `canDelete` s'il peut le supprimer
+(auteur, ou propriétaire du morceau qui modère ses commentaires).
+
+La liste suit l'ordre de la lecture : commentaires généraux d'abord, puis par
+instant croissant, puis par date de création. Elle est limitée aux 200 premiers
+commentaires ; `total` donne le nombre réel et `truncated` vaut `true` au-delà.
+
+Ajouter un commentaire notifie le propriétaire du morceau (type `comment`),
+jamais soi-même. Supprimer un morceau supprime ses commentaires ; un échec de ce
+nettoyage est journalisé sans empêcher la suppression. Le contenu des
+commentaires n'est jamais journalisé.
+
+La collection `comments` stocke `trackId`, `trackOwnerId`, `authorId`, `body`,
+`timestampSeconds` et `createdAt`, indexée par `{trackId, timestampSeconds,
+createdAt}`. Les index sont préparés au démarrage.
+
+Erreurs JSON `{message}` : `400` texte ou instant invalide ; `401` session
+absente/invalide/révoquée ; `404` morceau inexistant ou invisible, commentaire
+absent, déjà supprimé ou ni écrit par soi ni sur son morceau, identifiant
+invalide ; `500` erreur interne ; `503` vérification de session indisponible.
