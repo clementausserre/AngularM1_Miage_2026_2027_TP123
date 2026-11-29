@@ -34,6 +34,9 @@ button:focus-visible, a:focus-visible, .col:focus-visible, summary:focus-visible
 .tip { position: absolute; bottom: calc(100% + 6px); z-index: 2; display: none; width: max-content; max-width: 200px; padding: 6px 10px; border-radius: 8px; background: #103d31; color: white; font-size: 12px; line-height: 1.4; text-align: center; pointer-events: none; }
 .tip b { display: block; }
 .col:hover .tip, .col:focus-visible .tip { display: block; }
+/* Près d'un bord, l'infobulle s'aligne vers l'intérieur du graphique au lieu de déborder. */
+.col.tip-start .tip { left: 0; }
+.col.tip-end .tip { right: 0; }
 .x-axis { display: flex; gap: 2px; margin-left: 32px; padding-top: 6px; border-top: 1px solid #cfded5; }
 .x-axis span { flex: 1; min-width: 0; color: var(--muted); font-size: 11px; text-align: center; white-space: nowrap; overflow: visible; }
 details { margin-top: 16px; color: var(--muted); font-size: 13px; }

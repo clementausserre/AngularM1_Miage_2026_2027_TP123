@@ -48,8 +48,8 @@
             <div class="area">
               @for (tick of scale().ticks; track tick) { <span class="grid" [style.bottom.%]="height(tick)" aria-hidden="true"></span> }
               <div class="bars" role="list" aria-label="Écoutes par période">
-                @for (bar of bars(); track bar.key) {
-                  <div class="col" role="listitem" tabindex="0" [attr.aria-label]="bar.fullLabel + ' : ' + plural(bar.plays, 'écoute')">
+                @for (bar of bars(); track bar.key; let index = $index, count = $count) {
+                  <div class="col" role="listitem" tabindex="0" [class]="tipAlign(index, count)" [attr.aria-label]="bar.fullLabel + ' : ' + plural(bar.plays, 'écoute')">
                     <span class="bar" [style.height.%]="height(bar.plays)" [class.zero]="!bar.plays"></span>
                     @if (bar.key === peakKey()) { <span class="peak" [style.bottom.%]="height(bar.plays)" aria-hidden="true">{{ bar.plays }}</span> }
                     <span class="tip" aria-hidden="true"><b>{{ plural(bar.plays, 'écoute') }}</b>{{ bar.fullLabel }}</span>

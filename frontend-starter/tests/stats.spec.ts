@@ -199,3 +199,15 @@ it('forwards real playback progress from the audio player to the play counter', 
   fixture.componentInstance.onTimeUpdate({ paused: false, currentTime: 5, duration: 200 } as HTMLAudioElement);
   expect(progress).toHaveBeenCalledExactlyOnceWith('t1', 5, 200);
 });
+
+it('aligns tooltips inward near the chart edges so they never overflow the card', () => {
+  const { fixture, component } = page();
+  const columns = [...fixture.nativeElement.querySelectorAll('.bars > div')] as HTMLElement[];
+  expect(columns.length).toBe(30);
+  expect(columns.every(column => column.classList.contains('col'))).toBe(true);
+  expect(columns[0].classList).toContain('tip-start');
+  expect(columns[15].classList).toContain('tip-center');
+  expect(columns[29].classList).toContain('tip-end');
+  expect([0, 1, 2, 3, 4, 5, 6].map(index => component.tipAlign(index, 7)))
+    .toEqual(['tip-start', 'tip-start', 'tip-center', 'tip-center', 'tip-center', 'tip-center', 'tip-end']);
+});

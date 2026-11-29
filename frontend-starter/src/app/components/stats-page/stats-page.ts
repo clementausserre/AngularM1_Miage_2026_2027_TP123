@@ -97,5 +97,11 @@ export class StatsPageComponent {
 
   height(plays: number): number { return (plays / this.scale().top) * 100; }
 
+  /** Alignement de l'infobulle : vers la droite pour le premier quart, vers la gauche pour le dernier. */
+  tipAlign(index: number, count: number): 'tip-start' | 'tip-center' | 'tip-end' {
+    if (index < count / 4) return 'tip-start';
+    return index >= (count * 3) / 4 ? 'tip-end' : 'tip-center';
+  }
+
   plural(count: number, word: string): string { return `${count.toLocaleString('fr-FR')} ${word}${count > 1 ? 's' : ''}`; }
 }
