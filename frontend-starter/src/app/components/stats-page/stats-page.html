@@ -1,0 +1,95 @@
+<section aria-labelledby="stats-title">
+  <div class="heading">
+    <p class="eyebrow">MON ÉCOUTE</p>
+    <h1 id="stats-title">Mes statistiques</h1>
+    <p>Une écoute compte après 30 secondes de lecture (ou presque tout un morceau plus court).</p>
+  </div>
+
+  <div class="toolbar">
+    <div class="periods" role="group" aria-label="Période">
+      @for (option of periods; track option.value) {
+        <button type="button" [attr.aria-pressed]="period() === option.value" (click)="setPeriod(option.value)">{{ option.label }}</button>
+      }
+    </div>
+    <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
+  </div>
+
+  @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+  @if (loading() && !stats()) { <p role="status">Chargement…</p> }
+
+  @if (stats(); as current) {
+    <div class="tiles" [attr.aria-busy]="loading()">
+      <div class="tile"><span class="tile-label">Écoutes</span><strong>{{ current.totalPlays.toLocaleString('fr-FR') }}</strong></div>
+      <div class="tile"><span class="tile-label">Temps d’écoute</span><strong>{{ duration() }}</strong></div>
+      <div class="tile"><span class="tile-label">Morceaux différents</span><strong>{{ current.distinctTracks.toLocaleString('fr-FR') }}</strong></div>
+    </div>
+
+    @if (current.truncated) {
+      <p class="hint" role="status">Période très chargée : seules les 20 000 écoutes les plus récentes sont prises en compte.</p>
+    }
+
+    @if (!current.totalPlays) {
+      <div class="panel empty">
+        <h2>Aucune écoute sur cette période</h2>
+        <p>Lancez un morceau depuis <a routerLink="/tracks">vos backing tracks</a> : il apparaîtra ici après 30 secondes d’écoute.</p>
+      </div>
+    } @else {
+      <div class="columns">
+        <figure class="panel chart">
+          <figcaption>
+            <h2>{{ current.days === 365 ? 'Écoutes par mois' : 'Écoutes par jour' }}</h2>
+          </figcaption>
+          <div class="plot">
+            <div class="y-axis" aria-hidden="true">
+              @for (tick of scale().ticks; track tick) {
+                <span class="tick" [style.bottom.%]="height(tick)">{{ tick }}</span>
+              }
+            </div>
+            <div class="area">
+              @for (tick of scale().ticks; track tick) { <span class="grid" [style.bottom.%]="height(tick)" aria-hidden="true"></span> }
+              <div class="bars" role="list" aria-label="Écoutes par période">
+                @for (bar of bars(); track bar.key) {
+                  <div class="col" role="listitem" tabindex="0" [attr.aria-label]="bar.fullLabel + ' : ' + plural(bar.plays, 'écoute')">
+                    <span class="bar" [style.height.%]="height(bar.plays)" [class.zero]="!bar.plays"></span>
+                    @if (bar.key === peakKey()) { <span class="peak" [style.bottom.%]="height(bar.plays)" aria-hidden="true">{{ bar.plays }}</span> }
+                    <span class="tip" aria-hidden="true"><b>{{ plural(bar.plays, 'écoute') }}</b>{{ bar.fullLabel }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+          <div class="x-axis" aria-hidden="true">
+            @for (bar of bars(); track bar.key) { <span>{{ bar.showLabel ? bar.label : '' }}</span> }
+          </div>
+          <details>
+            <summary>Voir les données</summary>
+            <table>
+              <thead><tr><th scope="col">{{ current.days === 365 ? 'Mois' : 'Jour' }}</th><th scope="col">Écoutes</th></tr></thead>
+              <tbody>
+                @for (bar of bars(); track bar.key) { <tr><td>{{ bar.fullLabel }}</td><td>{{ bar.plays }}</td></tr> }
+              </tbody>
+            </table>
+          </details>
+        </figure>
+
+        <section class="panel top" aria-labelledby="top-title">
+          <h2 id="top-title">Morceaux les plus écoutés</h2>
+          <ol>
+            @for (item of current.topTracks; track $index) {
+              <li>
+                <div class="top-head">
+                  <span class="title">{{ item.track?.title ?? 'Morceau supprimé' }}</span>
+                  @if (item.track; as track) {
+                    <button type="button" class="secondary small" (click)="play(track)" [attr.aria-label]="'Écouter ' + track.title">Écouter</button>
+                  }
+                </div>
+                <div class="meter" aria-hidden="true"><span [style.width.%]="(item.plays / topMax()) * 100"></span></div>
+                <small>{{ plural(item.plays, 'écoute') }}</small>
+              </li>
+            }
+          </ol>
+        </section>
+      </div>
+    }
+  }
+</section>

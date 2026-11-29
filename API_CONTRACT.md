@@ -442,3 +442,49 @@ Erreurs JSON `{message}` : `400` pagination invalide ; `401` session
 absente/invalide/révoquée ; `404` notification absente, d'un autre compte ou
 identifiant invalide ; `500` erreur interne ; `503` vérification de session
 indisponible.
+
+## Réseau social — Statistiques d'écoute
+
+Base `/api/plays`. Toutes les routes exigent un JWT et une session valide, avec
+`Cache-Control: private, no-store`. L'auditeur vient du JWT. Cette première
+version ne concerne que ses propres morceaux ; les tendances entre amis
+s'appuieront sur les mêmes écoutes une fois la visibilité des pistes disponible.
+
+| Méthode | Route | Paramètres / corps | Succès |
+|---|---|---|---|
+| POST | `/` | JSON `{trackId, durationSeconds?}` | `201 {counted:true}` écoute enregistrée, ou `200 {counted:false}` doublon ignoré |
+| GET | `/stats` | Query `days=7\|30\|365` (défaut 30), `timeZone` IANA (défaut `UTC`) | `200 ListeningStats` |
+
+Règle d'écoute (appliquée par le lecteur Angular) : une écoute est envoyée une
+seule fois par lecture, après 30 secondes réellement écoutées, ou 90 % d'un
+morceau plus court. Les déplacements dans le morceau ne comptent pas comme
+écoute. Relire un morceau terminé ouvre une nouvelle lecture. Côté serveur, une
+écoute du même morceau par le même compte dans les 30 secondes qui suivent la
+précédente est ignorée (`counted:false`) ; deux envois strictement simultanés
+peuvent toutefois être comptés tous les deux.
+
+`trackId` doit désigner un morceau du compte connecté (sinon 404).
+`durationSeconds` est la durée du morceau donnée par le lecteur : nombre de 0 à
+86400, 0 par défaut. Elle sert au temps d'écoute cumulé.
+
+`ListeningStats` est `{days, timeZone, totalPlays, totalSeconds, distinctTracks,
+topTracks, daily, truncated}` :
+- la période couvre les `days` derniers jours calendaires du fuseau `timeZone`,
+  aujourd'hui compris ;
+- `totalSeconds` est la somme arrondie des durées des morceaux écoutés ;
+- `topTracks` contient au plus 5 éléments `{track: Track|null, plays}`, triés par
+  nombre d'écoutes décroissant puis identifiant ; `track` vaut `null` si le
+  morceau a été supprimé depuis (ses écoutes restent comptées) ;
+- `daily` contient exactement `days` éléments `{date: "AAAA-MM-JJ", plays}`, du
+  plus ancien au plus récent, jours sans écoute compris ;
+- `truncated` vaut `true` si la période dépasse 20 000 écoutes (seules les plus
+  récentes sont alors prises en compte).
+
+La collection `plays` stocke `userId`, `trackId`, `trackOwnerId`,
+`durationSeconds` et `createdAt`, indexée par `{userId, createdAt}` et
+`{userId, trackId, createdAt}`. Supprimer un morceau ne supprime pas ses
+écoutes. Les index sont préparés au démarrage.
+
+Erreurs JSON `{message}` : `400` morceau, durée, période ou fuseau invalide ;
+`401` session absente/invalide/révoquée ; `404` morceau inexistant ou d'un autre
+compte ; `500` erreur interne ; `503` vérification de session indisponible.
