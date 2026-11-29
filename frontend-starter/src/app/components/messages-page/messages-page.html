@@ -1,0 +1,91 @@
+<section aria-labelledby="messages-title">
+  <div class="heading">
+    <p class="eyebrow">MA COMMUNAUTÉ</p>
+    <h1 id="messages-title">Messages</h1>
+    <p>Discutez en privé avec vos amis. Pour démarrer une conversation, cliquez sur « Écrire » depuis <a routerLink="/friends">votre liste d’amis</a>.</p>
+  </div>
+
+  <div class="layout" [class.has-selection]="id()">
+    <aside class="panel conversations" aria-labelledby="conversations-title">
+      <div class="toolbar">
+        <h2 id="conversations-title">Conversations</h2>
+        <button type="button" class="secondary" (click)="loadList()" [disabled]="listLoading()">Actualiser</button>
+      </div>
+      @if (listError()) { <p role="alert" class="error">{{ listError() }}</p> }
+      @if (listLoading() && !conversations().length) { <p role="status">Chargement…</p> }
+      <ul>
+        @for (item of conversations(); track item.id) {
+          <li>
+            <a [routerLink]="['/messages', item.id]" [class.current]="item.id === id()" [class.unread]="item.unread"
+               [attr.aria-current]="item.id === id() ? 'page' : null">
+              <span class="avatar" aria-hidden="true">{{ initials(item.user.name) }}</span>
+              <span class="summary">
+                <strong>{{ item.user.name }}</strong>
+                <small>{{ item.lastFromMe ? 'Vous : ' : '' }}{{ item.lastPreview }}</small>
+              </span>
+              <span class="meta">
+                <time [attr.datetime]="item.lastMessageAt">{{ time(item.lastMessageAt) }}</time>
+                @if (item.unread) { <span class="dot" aria-label="Non lu"></span> }
+              </span>
+            </a>
+          </li>
+        } @empty {
+          @if (!listLoading() && !listError()) {
+            <li class="empty"><p>Aucune conversation pour le moment.</p><a routerLink="/friends">Écrire à un ami →</a></li>
+          }
+        }
+      </ul>
+      @if (pages() > 1) {
+        <nav class="pager" aria-label="Pagination des conversations">
+          <button type="button" class="secondary" (click)="go(page() - 1)" [disabled]="listLoading() || page() <= 1">Précédent</button>
+          <span>{{ page() }} / {{ pages() }}</span>
+          <button type="button" class="secondary" (click)="go(page() + 1)" [disabled]="listLoading() || page() >= pages()">Suivant</button>
+        </nav>
+      }
+    </aside>
+
+    <div class="panel chat">
+      @if (!id()) {
+        <div class="placeholder"><h2>Sélectionnez une conversation</h2><p>Vos échanges avec vos amis apparaîtront ici.</p></div>
+      } @else {
+        <div class="chat-header">
+          <a class="back" routerLink="/messages">← Conversations</a>
+          @if (conversation(); as current) {
+            <span class="avatar" aria-hidden="true">{{ initials(current.user.name) }}</span>
+            <h2>{{ current.user.name }}</h2>
+          }
+        </div>
+        @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+        @if (loading()) { <p role="status">Chargement de la conversation…</p> }
+        @else if (conversation()) {
+          <div class="thread" #thread role="log" aria-live="polite" aria-label="Messages de la conversation">
+            @if (hasOlder()) {
+              <button type="button" class="secondary older" (click)="loadOlder()" [disabled]="loadingOlder()">
+                {{ loadingOlder() ? 'Chargement…' : 'Afficher les messages précédents' }}
+              </button>
+            }
+            @for (message of messages(); track message.id) {
+              <div class="bubble" [class.mine]="message.mine">
+                <p>{{ message.body }}</p>
+                <time [attr.datetime]="message.createdAt">{{ time(message.createdAt) }}</time>
+              </div>
+            } @empty {
+              <p class="hint">Aucun message. Envoyez le premier !</p>
+            }
+          </div>
+          @if (readOnly()) {
+            <p class="hint" role="status">Vous n’êtes plus amis : cette conversation est en lecture seule.</p>
+          } @else {
+            <form class="composer" (submit)="$event.preventDefault(); send()">
+              <label for="message-body" class="visually-hidden">Votre message</label>
+              <textarea id="message-body" [formControl]="body" rows="2" [attr.maxlength]="maxLength"
+                        placeholder="Écrire un message… (Entrée pour envoyer, Maj+Entrée pour un retour à la ligne)"
+                        (keydown)="onKeydown($event)"></textarea>
+              <button type="submit" [disabled]="sending() || !body.value.trim()">{{ sending() ? 'Envoi…' : 'Envoyer' }}</button>
+            </form>
+          }
+        }
+      }
+    </div>
+  </div>
+</section>

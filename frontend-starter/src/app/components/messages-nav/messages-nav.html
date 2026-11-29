@@ -1,0 +1,3 @@
+<a routerLink="/messages" routerLinkActive="active" ariaCurrentWhenActive="page">Messages
+  @if (messages.unread()) { <span [attr.aria-label]="messages.unread() + ' conversations non lues'">{{ messages.unread() }}</span> }
+</a>

@@ -337,3 +337,60 @@ Actualiser. La liste d’amis est paginée avec une actualisation manuelle. Cett
 étape ne fournit ni événements WebSocket, ni file audio partagée, ni lecture
 synchronisée, ni nouveaux droits d’accès aux fichiers. Les index sont préparés
 au démarrage avant l’ouverture du serveur.
+
+## Réseau social — Messagerie privée
+
+Base `/api/conversations`. Toutes les routes exigent un JWT et une session valide,
+avec `Cache-Control: private, no-store`. L'expéditeur et le lecteur viennent du JWT,
+jamais du corps. Une conversation relie exactement deux amis ; une conversation
+dont on n'est pas participant est indistinguable d'une conversation absente (404).
+Mise à jour par polling HTTP : aucun WebSocket.
+
+| Méthode | Route | Paramètres / corps | Succès |
+|---|---|---|---|
+| GET | `/` | Query `page` entier 1..100000 (défaut 1) | `200 Page<ConversationSummary>`, 12 éléments, conversations ayant au moins un message |
+| GET | `/summary` | Aucun | `200 {unread}` : nombre de conversations non lues |
+| POST | `/` | JSON `{userId}` : identifiant d'un ami accepté | `200 ConversationSummary` : conversation existante ou créée (idempotent) |
+| GET | `/:id` | Identifiant MongoDB | `200 ConversationSummary` : participant uniquement |
+| GET | `/:id/messages` | Query facultative `before=<messageId>` **ou** `after=<messageId>` | `200 {items: Message[], hasMore}` |
+| POST | `/:id/messages` | JSON `{body}` : 1 à 2000 caractères après trim | `201 Message` |
+| PUT | `/:id/read` | Aucun corps | `204` : marque la conversation comme lue pour l'utilisateur connecté |
+
+`ConversationSummary` est `{id, user:{id,name}, lastMessageAt, lastPreview,
+lastFromMe, unread}` : `user` est l'autre participant (`Compte supprimé` si son
+compte n'existe plus), `lastMessageAt` vaut `null` tant qu'aucun message n'a été
+envoyé, `lastPreview` est le dernier message sur une ligne (80 caractères maximum,
+tronqué par `…`). La liste est triée par dernier message puis identifiant décroissants.
+`Message` est `{id, senderId, mine, body, createdAt}` ; `mine` indique si
+l'utilisateur connecté en est l'auteur. Aucun email ni code ami n'est exposé.
+
+Historique : sans curseur, les 30 derniers messages ; avec `before`, les 30
+messages qui précèdent ce message ; avec `after`, jusqu'à 100 messages qui le
+suivent (utilisé par le polling). Les éléments sont toujours renvoyés dans
+l'ordre chronologique ; `hasMore` indique qu'il reste des messages dans la
+direction demandée. Les query inconnues et les champs supplémentaires du corps
+sont ignorés.
+
+Non-lus : une conversation est non lue lorsque son dernier message vient de
+l'autre participant et est postérieur à la dernière lecture (`PUT /:id/read`).
+Envoyer un message marque aussi la conversation comme lue pour son auteur.
+
+L'amitié acceptée est vérifiée à l'ouverture et à chaque envoi. Après le retrait
+de l'amitié, la conversation reste lisible et peut être marquée comme lue, mais
+l'envoi retourne 409 et l'ouverture via `POST /` retourne 404.
+
+La collection `conversations` stocke `pair` (identifiants triés, index unique :
+deux ouvertures simultanées renvoient la même conversation), `participantIds`,
+`lastMessageAt`, `lastSenderId`, `lastPreview`, `readAt` (date de lecture par
+participant) et les dates. Le résumé n'est mis à jour que vers un message plus
+récent, pour qu'un envoi concurrent plus lent ne masque pas le dernier message.
+La collection `messages` stocke `conversationId`, `senderId`, `body` et les dates,
+indexée par conversation et identifiant décroissant. Le contenu des messages
+n'est jamais journalisé. Les index sont préparés au démarrage.
+
+Erreurs JSON `{message}` : `400` identifiant d'ami invalide ou égal à soi-même,
+corps de message invalide, curseur invalide ou `before` et `after` combinés,
+pagination invalide ; `401` session absente/invalide/révoquée ; `404`
+conversation inaccessible ou identifiant invalide, ami inexistant ou non accepté ;
+`409` envoi alors que l'amitié a été retirée ; `500` erreur interne ; `503`
+vérification de session indisponible.

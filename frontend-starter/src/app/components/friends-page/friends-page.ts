@@ -2,15 +2,18 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize, Subscription } from 'rxjs';
 import { FriendService } from '../../shared/services/friend.service';
+import { MessageService } from '../../shared/services/message.service';
 import { FriendKind, FriendLookup, Friendship } from '../../shared/models/friend.model';
 import { FriendCodeComponent } from '../friend-code/friend-code';
 
 @Component({ imports: [ReactiveFormsModule, FriendCodeComponent, RouterLink], templateUrl: './friends-page.html', styleUrl: './friends-page.css' })
 export class FriendsPageComponent {
   readonly friends = inject(FriendService);
+  private readonly messages = inject(MessageService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private listRequest?: Subscription;
   private lookupRequest?: Subscription;
@@ -85,6 +88,15 @@ export class FriendsPageComponent {
     });
   }
   accept(item: Friendship): void { this.mutate(item, true); }
+  /** Ouvre (ou retrouve) la conversation privée avec cet ami. */
+  write(item: Friendship): void {
+    if (this.busy()) return;
+    this.busy.set(true); this.error.set(''); this.feedback.set('');
+    this.messages.open(item.user.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
+      next: conversation => { void this.router.navigate(['/messages', conversation.id]); },
+      error: error => this.error.set(this.message(error, 'Impossible d’ouvrir la conversation. Réessayez.')),
+    });
+  }
   requestRemove(item: Friendship, dialog: HTMLDialogElement): void {
     if (this.busy()) return;
     this.removeTarget.set(item); dialog.showModal();

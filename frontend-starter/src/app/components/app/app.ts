@@ -3,10 +3,11 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthService } from '../../shared/services/auth.service';
 import { AudioPlayerComponent } from '../audio-player/audio-player';
 import { FriendsNavComponent } from '../friends-nav/friends-nav';
+import { MessagesNavComponent } from '../messages-nav/messages-nav';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, AudioPlayerComponent, FriendsNavComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, AudioPlayerComponent, FriendsNavComponent, MessagesNavComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

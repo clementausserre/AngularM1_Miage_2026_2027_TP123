@@ -29,6 +29,7 @@
           <small>{{ kind() === 'accepted' ? 'Ami' : kind() === 'incoming' ? 'Souhaite devenir votre ami' : 'En attente de sa réponse' }}</small>
           <div class="actions">
             @if (kind() === 'incoming') { <button type="button" [disabled]="busy()" (click)="accept(item)">Accepter</button> }
+            @if (kind() === 'accepted') { <button type="button" [disabled]="busy()" (click)="write(item)">Écrire</button> }
             <button type="button" class="secondary" [disabled]="busy()" (click)="requestRemove(item, removeDialog)">{{ kind() === 'accepted' ? 'Retirer cet ami' : kind() === 'incoming' ? 'Refuser' : 'Annuler la demande' }}</button>
           </div>
         </article>
