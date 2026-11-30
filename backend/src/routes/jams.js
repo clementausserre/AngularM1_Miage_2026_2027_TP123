@@ -4,6 +4,8 @@ import { Jam } from '../models/Jam.js';
 import { User } from '../models/User.js';
 import { Friendship, friendPair } from '../models/Friendship.js';
 import { notify } from '../services/notify.js';
+import { registerJamPlaybackRoutes } from './jam-playback.js';
+import { publicJamPlayback, emptyPlayback } from '../services/jam-playback.js';
 
 const includes = (ids, id) => ids.some(value => String(value) === String(id));
 
@@ -67,11 +69,12 @@ export function jamsRouter(auth) {
     if (!isObjectIdOrHexString(id)) return res.status(404).json({ message: 'Jam indisponible.' });
     next();
   });
+  registerJamPlaybackRoutes(router);
   router.get('/:id', async (req, res, next) => {
     try {
       const row = await Jam.findOne({ _id: req.params.id, active: true, participantIds: req.auth.sub }).lean();
       if (!row) return res.status(404).json({ message: 'Cette jam est terminée ou vous n’y participez pas.' });
-      res.json((await publicJams([row], req.auth.sub, true))[0]);
+      res.json({ ...(await publicJams([row], req.auth.sub, true))[0], ...await publicJamPlayback(row) });
     } catch (error) { next(error); }
   });
   router.post('/:id/invitations', async (req, res, next) => {
@@ -119,8 +122,22 @@ export function jamsRouter(auth) {
       const row = await Jam.findOne({ _id: req.params.id, active: true, participantIds: req.auth.sub }).lean();
       if (!row) return res.status(404).json({ message: 'Jam indisponible.' });
       await save(row, String(row.hostId) === req.auth.sub
-        ? { active: false, invitedIds: [], participantIds: [] }
+        ? { active: false, invitedIds: [], participantIds: [], queueTrackIds: [], playback: emptyPlayback() }
         : { participantIds: row.participantIds.filter(id => String(id) !== req.auth.sub) }, res);
+    } catch (error) { next(error); }
+  });
+  router.delete('/:id/members/:userId', async (req, res, next) => {
+    if (!isObjectIdOrHexString(req.params.userId) || req.params.userId.toLowerCase() === req.auth.sub) {
+      return res.status(400).json({ message: 'Choisissez un participant ou une invitation ; utilisez Fermer pour terminer la jam.' });
+    }
+    try {
+      const row = await Jam.findOne({ _id: req.params.id, active: true, hostId: req.auth.sub }).lean();
+      const userId = req.params.userId.toLowerCase();
+      if (!row || (!includes(row.participantIds, userId) && !includes(row.invitedIds, userId))) {
+        return res.status(404).json({ message: 'Participant ou invitation indisponible.' });
+      }
+      await save(row, { participantIds: row.participantIds.filter(id => String(id) !== userId),
+        invitedIds: row.invitedIds.filter(id => String(id) !== userId) }, res);
     } catch (error) { next(error); }
   });
   return router;

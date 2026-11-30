@@ -1,0 +1,62 @@
+<section class="session" aria-labelledby="jam-player-title">
+  <h2 id="jam-player-title">Écoute commune</h2>
+  <p>L’hôte pilote la lecture. Activez le son sur chaque appareil pour rejoindre l’écoute.</p>
+  <p class="hint">Synchronisation environ toutes les 2 secondes. Quitter cette page arrête votre écoute, sans quitter la jam.</p>
+  <audio #audioElement [attr.src]="audio.url() || null" preload="auto" (loadedmetadata)="audio.apply()"
+    (timeupdate)="audio.position.set(audioElement.currentTime)" (ended)="ended()"
+    (error)="audio.url() && audio.playbackError()"></audio>
+  <div class="actions">
+    <button type="button" [disabled]="!connected() || audio.loading()" (click)="enable()">{{ audio.enabled() ? 'Resynchroniser / réessayer' : 'Activer l’écoute' }}</button>
+    @if (audio.enabled()) { <button type="button" class="secondary" (click)="audio.stop()">Couper mon écoute</button> }
+    <label>Volume <input type="range" min="0" max="1" step="0.05" value="1" (input)="audioElement.volume = +volume.value" #volume /></label>
+  </div>
+  <p role="status">{{ current()?.title || 'Aucun morceau sélectionné' }} · {{ jam().playback?.playing ? 'Lecture' : 'Pause' }} · {{ audio.position().toFixed(0) }} s</p>
+  @if (audio.loading()) { <p role="status">Chargement du morceau…</p> }
+  @if (audio.blocked()) { <p role="alert">Le navigateur bloque le son. Cliquez sur « Resynchroniser / réessayer ».</p> }
+  @if (audio.error()) { <p role="alert">{{ audio.error() }}</p> }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (jam().role === 'host') {
+    <fieldset [disabled]="busy() || !connected()">
+      <legend>Commandes de l’hôte</legend>
+      <div class="actions">
+        <button type="button" [disabled]="!jam().queue?.length" (click)="command({ action: jam().playback?.playing ? 'pause' : 'play' })">{{ jam().playback?.playing ? 'Pause pour tous' : 'Lire pour tous' }}</button>
+        <button type="button" [disabled]="!current()" (click)="command({ action: 'next' })">Morceau suivant</button>
+      </div>
+      <form class="actions" (submit)="$event.preventDefault(); seekTo()">
+        <label for="jam-seek">Position en secondes</label><input id="jam-seek" type="number" min="0" max="86400" step="0.1" [formControl]="seek" />
+        <button type="submit" [disabled]="!current() || seek.invalid">Déplacer pour tous</button>
+      </form>
+      <p class="hint">Gardez l’écoute activée sur cette page pour passer automatiquement au morceau suivant.</p>
+    </fieldset>
+  }
+  <h3>File commune · {{ jam().queue?.length ?? 0 }} / 100</h3>
+  <ol>
+    @for (track of jam().queue ?? []; track track.id; let i = $index) {
+      <li><strong>{{ track.title }}</strong>
+        @if (current()?.id === track.id) { <span>En cours</span> }
+        @if (jam().role === 'host') {
+          <div class="actions">
+            <button type="button" [disabled]="busy()" (click)="command({ action: 'select', trackId: track.id })" [attr.aria-label]="'Sélectionner ' + track.title">Sélectionner</button>
+            <button type="button" [disabled]="busy() || i === 0" (click)="move(i, -1)" [attr.aria-label]="'Monter ' + track.title">↑</button>
+            <button type="button" [disabled]="busy() || i === (jam().queue?.length ?? 0) - 1" (click)="move(i, 1)" [attr.aria-label]="'Descendre ' + track.title">↓</button>
+            <button type="button" [disabled]="busy()" (click)="remove(track.id)" [attr.aria-label]="'Retirer ' + track.title">Retirer</button>
+          </div>
+        }
+      </li>
+    } @empty { <li>L’hôte peut ajouter des morceaux pour commencer.</li> }
+  </ol>
+  @if (jam().role === 'host') {
+    <button type="button" [disabled]="loading()" (click)="choose()">Choisir mes morceaux</button>
+    @if (choosing()) {
+      <p>Seuls vos morceaux partagés avec vos amis peuvent être diffusés à la jam. <a routerLink="/tracks">Gérer le partage dans la bibliothèque</a>.</p>
+      @if (loading()) { <p role="status">Chargement…</p> }
+      <ul class="choices">
+        @for (track of tracks(); track track.id) {
+          <li><span>{{ track.title }}{{ track.visibility !== 'friends' ? ' · Privé' : '' }}</span>
+            <button type="button" [disabled]="busy() || loading() || track.visibility !== 'friends' || contains(track.id) || (jam().queue?.length ?? 0) >= 100" (click)="add(track)">{{ contains(track.id) ? 'Déjà ajouté' : 'Ajouter' }}</button></li>
+        } @empty { <li>Aucun morceau sur cette page.</li> }
+      </ul>
+      <div class="actions"><button type="button" [disabled]="loading() || page() <= 1" (click)="choose(page() - 1)">Précédent</button><span>{{ page() }} / {{ pages() }}</span><button type="button" [disabled]="loading() || page() >= pages()" (click)="choose(page() + 1)">Suivant</button></div>
+    }
+  }
+</section>

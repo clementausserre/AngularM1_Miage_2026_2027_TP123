@@ -1,6 +1,8 @@
 /** Audio track metadata returned by the API. */
 export interface Track {
   id: string;
+  ownerId?: string;
+  visibility?: 'private' | 'friends';
   title: string;
   originalName: string;
   mimeType: string;

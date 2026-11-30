@@ -25,7 +25,7 @@ test('authenticated cover lifecycle with real multipart, images and disk, simula
   const tracks = new Map();
   let failCreate = false, failUpdate = false, conflict = false;
   const snapshot = track => track ? new Track(track.toObject()) : null;
-  const matches = (track, filter) => track && String(track.ownerId) === String(filter.ownerId)
+  const matches = (track, filter) => track && (filter.ownerId === undefined || String(track.ownerId) === String(filter.ownerId))
     && (filter['cover.version'] === undefined || track.cover?.version === filter['cover.version'])
     && (!Object.hasOwn(filter, 'cover') || (track.cover ?? null) === filter.cover);
   t.mock.method(User, 'findById', () => ({ select: async () => ({ sessionVersion: 0 }) }));

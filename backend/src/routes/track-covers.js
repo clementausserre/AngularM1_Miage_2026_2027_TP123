@@ -1,3 +1,4 @@
+import { canView } from '../services/sharing-access.js';
 import path from 'node:path';
 import { Track } from '../models/Track.js';
 import { UPLOADS, COVERS, uploadTrack, uploadCover, uploadError, prepareCover, keepAudio, removeFiles } from '../middleware/track-upload.js';
@@ -49,7 +50,14 @@ export function registerCoverRoutes(app, auth) {
     }
   });
 
-  app.get('/api/tracks/:id/cover', auth, ownedTrack, (req, res, next) => {
+  app.get('/api/tracks/:id/cover', auth, async (req, res, next) => {
+    try {
+      const track = await Track.findOne({ _id: req.params.id }).select('+cover.storedName');
+      if (!await canView(track, req.auth.sub)) return res.status(404).json({ message: 'Piste inconnue' });
+      req.track = track;
+      next();
+    } catch (error) { next(error); }
+  }, (req, res, next) => {
     if (!req.track.cover) return res.status(404).json({ message: 'Aucune couverture' });
     res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
     res.type(req.track.cover.mimeType);

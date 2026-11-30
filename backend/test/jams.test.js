@@ -111,6 +111,21 @@ test('jam input validation, authentication, duplicate creation, refusal and remo
   assert.equal((await request(route + '/invitations/me', 'DELETE', undefined, guest)).status, 204);
 });
 
+test('only the host can revoke invitations or remove members, freeing a place', async t => {
+  const { request, create } = await setup(t);
+  const route = await create();
+  await request(route + '/invitations', 'POST', { userId: guest });
+  assert.equal((await request(`${route}/members/${host}`, 'DELETE')).status, 400);
+  assert.equal((await request(`${route}/members/${guest}`, 'DELETE', undefined, outsider)).status, 404);
+  assert.equal((await request(`${route}/members/${guest}`, 'DELETE')).status, 204);
+  assert.equal((await request(route + '/membership', 'PUT', {}, guest)).status, 404);
+  await request(route + '/invitations', 'POST', { userId: guest });
+  await request(route + '/membership', 'PUT', {}, guest);
+  assert.equal((await request(`${route}/members/${guest}`, 'DELETE')).status, 204);
+  assert.equal((await request(route, 'GET', undefined, guest)).status, 404);
+  assert.equal((await request(route + '/invitations', 'POST', { userId: guest })).status, 204);
+});
+
 test('competing requests never duplicate membership or reopen a closed jam', async t => {
   const { request, create, stored } = await setup(t);
   const route = await create();

@@ -1,7 +1,11 @@
 ﻿<section aria-labelledby="library-title">
   <div class="page-heading">
     <p class="eyebrow">MA BIBLIOTHÈQUE</p>
-    <h1 id="library-title">Mes morceaux</h1>
+    <h1 id="library-title">{{ scope() === 'mine' ? 'Mes morceaux' : 'Morceaux de mes amis' }}</h1>
+    <div class="actions" aria-label="Bibliothèque">
+      <button type="button" [disabled]="sharing() !== null" [attr.aria-pressed]="scope() === 'mine'" (click)="changeScope('mine')">Mes morceaux</button>
+      <button type="button" [disabled]="sharing() !== null" [attr.aria-pressed]="scope() === 'friends'" (click)="changeScope('friends')">Partagés par mes amis</button>
+    </div>
     <p class="intro">Importez vos accompagnements et retrouvez le plaisir de jouer.</p>
     <a class="likes-link" routerLink="/likes">Titres likés →</a>
     <svg class="heading-wave" width="228" height="68" viewBox="0 0 228 68" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true" focusable="false">
@@ -96,14 +100,16 @@
                     </dl>
                   </details>
                   <app-like-button [trackId]="track.id" [trackTitle]="track.title" />
-                  <button class="delete-button" type="button" (click)="requestDelete(track, deleteDialog)"
+                  @if (scope() === 'mine') { <button class="delete-button" type="button" (click)="requestDelete(track, deleteDialog)"
                     [disabled]="deleting()" [attr.aria-label]="'Supprimer ' + track.title" title="Supprimer le morceau">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                       <path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6" />
                     </svg>
-                  </button>
+                  </button> }
                 </div>
-                <app-cover-editor [track]="track" [disabled]="deleting()" (updated)="coverUpdated($event)" />
+                @if (scope() === 'mine') {
+                <button type="button" class="secondary" [disabled]="sharing() !== null" (click)="toggleVisibility(track)">{{ track.visibility === 'friends' ? 'Partagé avec mes amis · Rendre privé' : 'Privé · Partager avec mes amis' }}</button>
+                <app-cover-editor [track]="track" [disabled]="deleting()" (updated)="coverUpdated($event)" /> }
                 <app-add-to-playlist [track]="track" />
               </article>
             } @empty {

@@ -101,7 +101,7 @@ test("piste d'un autre utilisateur : 404 en lecture et en suppression, filtre su
 
   const audio = await fetch(`${base}/api/tracks/${foreignId}/audio`, { headers: bearer });
   assert.equal(audio.status, 404);
-  assert.deepEqual(findOne.mock.calls[0].arguments[0], { _id: foreignId, ownerId });
+  assert.deepEqual(findOne.mock.calls[0].arguments[0], { _id: foreignId });
 
   const removal = await fetch(`${base}/api/tracks/${foreignId}`, { method: 'DELETE', headers: bearer });
   assert.equal(removal.status, 404);
@@ -115,7 +115,7 @@ test('track metadata is authenticated, owner-scoped and excludes internal filena
     mimeType: 'audio/mpeg', size: 42, cover: { storedName: 'private.webp', mimeType: 'image/webp',
       size: 42, width: 100, height: 100, version: 'version-1' } });
   const find = t.mock.method(Track, 'findOne', filter => ({ select: async () => {
-    assert.deepEqual(filter, { _id: track.id, ownerId });
+    assert.deepEqual(filter, { _id: track.id });
     return track;
   } }));
   assert.equal((await fetch(`${base}/api/tracks/${track.id}`)).status, 401);

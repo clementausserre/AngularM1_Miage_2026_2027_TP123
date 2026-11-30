@@ -1,3 +1,5 @@
+import { Friendship } from '../src/models/Friendship.js';
+import { matches } from '../test-support/memory-model.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -25,8 +27,8 @@ test('private playlists HTTP lifecycle, order, concurrent edits and missing trac
       title: `Track ${n}`, originalName: `${n}.mp3`, storedName: 'private.mp3', mimeType: 'audio/mpeg', size: 5 });
     return [row.id, row.toObject()];
   }));
-  const match = (row, filter) => String(row.ownerId) === String(filter.ownerId) &&
-    (!filter._id || (filter._id.$in ? filter._id.$in.map(String).includes(String(row._id)) : String(row._id) === String(filter._id)));
+  const match = matches;
+  t.mock.method(Friendship, 'find', () => ({ select: () => ({ lean: async () => [] }) }));
   t.mock.method(User, 'findById', () => ({ select: async () => ({ sessionVersion: 0 }) }));
   t.mock.method(Track, 'find', filter => ({ select: () => ({ lean: async () => [...tracks.values()].filter(row => match(row, filter)) }) }));
   t.mock.method(Track, 'findOne', filter => ({ lean: async () => [...tracks.values()].find(row => match(row, filter)) ?? null }));

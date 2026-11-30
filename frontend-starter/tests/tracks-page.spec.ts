@@ -13,6 +13,51 @@ import { Playlist } from '../src/app/shared/models/playlist.model';
 
 const track: Track = { id: '1', title: 'Blues', originalName: 'blues.mp3', mimeType: 'audio/mpeg', size: 2048, createdAt: '2026-09-18T10:00:00Z' };
 const cleanups: Array<() => void> = [];
+
+it('loads shared tracks from page one and plays the displayed friends queue', () => {
+  const { component, service, player } = setup();
+  const play = vi.spyOn(player, 'playPlaylist').mockImplementation(() => {});
+  component.page.set(2);
+  component.changeScope('friends');
+  expect(service.list).toHaveBeenLastCalledWith(1, 5, 'friends');
+  component.play(track);
+  expect(play).toHaveBeenCalledWith(expect.objectContaining({ tracks: [track] }), 0);
+  component.toggleVisibility(track);
+  expect(service.setVisibility).not.toHaveBeenCalled();
+});
+
+it('shares and revokes an owned track and synchronizes its metadata', () => {
+  const { component, service, sync } = setup();
+  component.toggleVisibility(track);
+  expect(service.setVisibility).toHaveBeenLastCalledWith(track.id, 'friends');
+  expect(component.tracks()[0].visibility).toBe('friends');
+  expect(sync.notifyChanged).toHaveBeenCalledOnce();
+  component.toggleVisibility(component.tracks()[0]);
+  expect(service.setVisibility).toHaveBeenLastCalledWith(track.id, 'private');
+  expect(component.sharing()).toBeNull();
+});
+
+it('keeps the existing visibility after a sharing failure', () => {
+  const { component, service, snackBar } = setup();
+  service.setVisibility.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+  component.toggleVisibility(track);
+  expect(component.tracks()[0]).toEqual(track);
+  expect(component.sharing()).toBeNull();
+  expect(snackBar.open).toHaveBeenCalledWith('Partage impossible. Réessayez.', 'Fermer', { duration: 5000 });
+});
+
+it('blocks duplicate sharing requests and scope changes while saving', () => {
+  const { component, service } = setup();
+  const pending = new Subject<Track & { visibility: 'private' | 'friends' }>();
+  service.setVisibility.mockReturnValueOnce(pending);
+  component.toggleVisibility(track);
+  component.toggleVisibility(track);
+  component.changeScope('friends');
+  expect(component.scope()).toBe('mine');
+  expect(service.setVisibility).toHaveBeenCalledOnce();
+  pending.next({ ...track, visibility: 'friends' }); pending.complete();
+  expect(component.sharing()).toBeNull();
+});
 afterEach(() => { cleanups.splice(0).forEach(fn => fn()); vi.restoreAllMocks(); });
 function setup() {
   const upload = new Subject<HttpEvent<Track>>();
@@ -20,6 +65,7 @@ function setup() {
   const audios: Subject<Blob>[] = [];
   const service = {
     list: vi.fn(() => of({ items: [track], page: 1, pages: 2, total: 6, limit: 5 })),
+    setVisibility: vi.fn((_id: string, visibility: 'private' | 'friends') => of({ ...track, visibility })),
     get: vi.fn((_id: string) => of(track)),
     upload: vi.fn((_file: File, _title: string, _cover?: File | null) => upload),
     delete: vi.fn(() => deletion),
@@ -67,7 +113,7 @@ it('uploads once, clears the native input and title and reloads page one', () =>
   expect(component.title.value).toBe('');
   expect(component.file()).toBeNull();
   expect(component.page()).toBe(1);
-  expect(service.list).toHaveBeenLastCalledWith(1);
+  expect(service.list).toHaveBeenLastCalledWith(1, 5, 'mine');
   expect(component.uploadSuccess()).not.toBe('');
   expect(component.uploading()).toBe(false);
 });
@@ -349,7 +395,7 @@ it('deletes once, clears the selected audio and returns from an emptied page', (
   expect(component.selectedTrack()).toBeNull();
   expect(component.audioUrl()).toBe('');
   expect(component.page()).toBe(1);
-  expect(service.list).toHaveBeenLastCalledWith(1);
+  expect(service.list).toHaveBeenLastCalledWith(1, 5, 'mine');
   expect(dialog.close).toHaveBeenCalledOnce();
   expect(focusTarget.focus).toHaveBeenCalledOnce();
   expect(component.deleting()).toBe(false);
@@ -444,8 +490,8 @@ it('moves to the last existing page when the current page disappeared', () => {
     .mockReturnValueOnce(of({ items: [], page: 2, pages: 1, total: 5, limit: 5 }))
     .mockReturnValueOnce(of({ items: [track], page: 1, pages: 1, total: 5, limit: 5 }));
   changes.next();
-  expect(service.list).toHaveBeenNthCalledWith(2, 2);
-  expect(service.list).toHaveBeenLastCalledWith(1);
+  expect(service.list).toHaveBeenNthCalledWith(2, 2, 5, 'mine');
+  expect(service.list).toHaveBeenLastCalledWith(1, 5, 'mine');
   expect(component.page()).toBe(1);
   expect(component.pages()).toBe(1);
   expect(component.tracks()).toEqual([track]);

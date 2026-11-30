@@ -158,7 +158,7 @@ Le formulaire d'import accepte une couverture facultative JPEG, PNG ou WebP
 retirer une couverture. L'aperçu reste local jusqu'à l'enregistrement.
 Le serveur transforme les images en WebP de 800 pixels maximum et les conserve
 dans `backend/data/uploads/covers` lorsque le backend est lancé depuis son
-dossier. Seul le propriétaire peut les télécharger
+dossier. Le propriétaire et les amis autorisés par la visibilité du morceau peuvent les télécharger
 (`/api/tracks/:id/cover`). Les anciennes pistes restent compatibles et
 affichent un visuel par défaut. Sharp est utilisé côté serveur.
 
@@ -271,6 +271,32 @@ Le contrat détaillé est dans `API_CONTRACT.md`.
 
 ## TD4 — Playlists personnelles
 
+### Partage et collaboration
+
+- Dans **Mes morceaux**, utiliser **Partager avec mes amis** pour rendre un
+  morceau visible et écoutable par tous ses amis acceptés. **Rendre privé**
+  révoque les prochains accès. **Partagés par mes amis** affiche les morceaux reçus.
+- Dans une playlist, cocher **Visible par mes amis**, puis éventuellement
+  l'autorisation de collaboration, et cliquer sur **Enregistrer le partage**.
+- Les playlists reçues apparaissent dans **Playlists**. Les collaborateurs
+  peuvent ajouter des morceaux depuis la bibliothèque, les retirer et changer
+  leur ordre. Le propriétaire conserve le renommage, le partage et la suppression.
+- Partager une playlist ne partage pas automatiquement ses morceaux privés :
+  chaque propriétaire choisit aussi la visibilité de ses morceaux.
+- Une amitié retirée coupe les prochains accès. Les demandes en attente ne
+  donnent aucun accès ; les modifications concurrentes demandent une actualisation.
+
+Redémarrer le backend et recompiler/relancer Angular. Aucune nouvelle dépendance
+ni migration manuelle : les morceaux et playlists existants restent privés.
+Tests dédiés : `backend/test/sharing.test.js` et les suites Angular
+`playlists.spec.ts`, `tracks-page.spec.ts`, `http-services.spec.ts`.
+Après le build, `node backend/scripts/check-sharing-browser.mjs` (depuis la
+racine) vérifie dans Chrome le partage, la lecture audio et les couvertures,
+l'ajout et le réordonnancement collaboratifs, le retrait d'amitié et les
+requêtes HTTP authentifiées. La persistance et les comptes sont simulés,
+les fichiers sont temporaires ; aucune connexion à Atlas. Chrome doit être
+installé, ou son exécutable indiqué par `CHROME_PATH`.
+
 - Ouvrir **Playlists → Nouvelle playlist** pour créer une sélection.
 - Dans la bibliothèque, cliquer sur **Ajouter à une playlist** sous un morceau,
   puis choisir une playlist (ou en créer une dans cette fenêtre).
@@ -283,7 +309,7 @@ Le contrat détaillé est dans `API_CONTRACT.md`.
   ou un clic sur un morceau relance la lecture dans l'ordre de la playlist.
 - Supprimer une playlist conserve les morceaux dans la bibliothèque.
 
-Les playlists sont privées et stockées dans MongoDB, avec au maximum 200 morceaux
+Les playlists sont privées par défaut et stockées dans MongoDB, avec au maximum 200 morceaux
 distincts chacune. Une édition concurrente affiche un message demandant une
 actualisation. L'ordre du lecteur est une copie prise au lancement : relancer
 la playlist pour prendre en compte une modification. Les morceaux supprimés
@@ -294,6 +320,47 @@ l'index sont préparés au démarrage ; vérification manuelle possible avec
 `cd backend` puis `npm run db:playlists`. Cette préparation a été exécutée sur
 la base configurée le 9 octobre 2026 : collection `playlists` accessible et index
 sur propriétaire/date/identifiant présent, sans création de données de test.
+
+## Jams : écouter ensemble
+
+1. Partager les morceaux à diffuser avec **Mes morceaux → Partager avec mes amis**.
+2. Ouvrir **Jams**, créer un salon et inviter ses amis. Ils acceptent dans
+   **Invitations reçues**.
+3. Dans le salon, l'hôte ouvre **Choisir mes morceaux**, ajoute ses morceaux
+   partagés et organise la file (100 titres maximum).
+4. Chaque participant clique sur **Activer l'écoute**. L'hôte utilise
+   **Lire pour tous**, **Pause pour tous**, la position en secondes et
+   **Morceau suivant**. Les arrivants rattrapent automatiquement la position.
+5. L'hôte peut annuler une invitation, retirer un participant et fermer la jam.
+   Un participant peut quitter la jam ou simplement couper son écoute locale.
+
+La lecture se synchronise par HTTP toutes les 2 secondes environ ; ce n'est pas
+une transmission de microphone ni une solution pour jouer en direct à très
+faible latence. Pour l'enchaînement automatique, l'hôte garde la page du salon
+ouverte et l'écoute activée. Naviguer ailleurs coupe le son local mais conserve
+l'appartenance au salon. Un navigateur qui bloque le son propose de réessayer.
+Les permissions sont revérifiées : un morceau rendu privé ne reste pas diffusé.
+
+Redémarrer le backend et relancer Angular. Aucun changement de dépendances ni
+migration manuelle ; les anciennes jams démarrent avec une file vide.
+
+Vérifications **sans cluster MongoDB** :
+
+```bash
+cd backend
+npm test
+cd ../frontend-starter
+npm test
+npm run build
+cd ..
+node backend/scripts/check-jams-browser.mjs
+```
+
+Le dernier script ouvre deux Chrome sans fenêtre avec des comptes séparés,
+une persistance simulée et des fichiers WAV temporaires. Il vérifie invitations,
+file, lecture réelle, décalage entre lecteurs, pause, déplacement, reprise,
+arrivée tardive, fin automatique et fermeture. Il ne lit pas `.env` et ne se
+connecte pas à Atlas. `CHROME_PATH` permet de préciser l'exécutable Chrome.
 
 ## Rendus
 

@@ -13,6 +13,47 @@ import { routes } from '../src/app/routes';
 import { authGuard } from '../src/app/shared/guards/auth.guard';
 
 afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); });
+it('saves sharing with a version and disables collaboration when made private', () => {
+  const { component, http } = setup();
+  component.setSharing('friends', true);
+  const sharing = http.expectOne('/api/playlists/p');
+  expect(sharing.request.body).toEqual({ version: 3, visibility: 'friends', collaborative: true });
+  sharing.flush({ ...playlist, version: 4, visibility: 'friends', collaborative: true });
+  expect(component.shareWithFriends.value).toBe(true);
+  component.setSharing('private', true);
+  const revoke = http.expectOne('/api/playlists/p');
+  expect(revoke.request.body).toEqual({ version: 4, visibility: 'private', collaborative: false });
+  revoke.flush({ ...playlist, version: 5, visibility: 'private', collaborative: false });
+  expect(component.collaboration.value).toBe(false);
+  http.verify();
+});
+it('hides owner controls for collaborators and all editing controls for readers', () => {
+  const { component, fixture, http } = setup();
+  component.selected.set({ ...playlist, isOwner: false, canEdit: true, visibility: 'friends', collaborative: true });
+  fixture.detectChanges();
+  const text = () => fixture.nativeElement.querySelector('section').textContent as string;
+  expect(text()).not.toContain('Renommer');
+  expect(text()).not.toContain('Supprimer la playlist');
+  expect(text()).not.toContain('Enregistrer le partage');
+  expect(text()).toContain('Retirer');
+  component.setSharing('private', false);
+  http.expectNone(request => request.method === 'PUT');
+  component.selected.set({ ...playlist, isOwner: false, canEdit: false, visibility: 'friends' });
+  fixture.detectChanges();
+  expect(text()).not.toContain('Retirer');
+  component.removeTrack('one');
+  http.expectNone(request => request.method === 'PUT');
+  http.verify();
+});
+it('retains the saved sharing state and reports a conflict or access error', () => {
+  const { component, http } = setup();
+  component.setSharing('friends', true);
+  http.expectOne('/api/playlists/p').flush({ message: 'Actualisez la playlist.' }, { status: 409, statusText: 'Conflict' });
+  expect(component.selected()).toEqual(playlist);
+  expect(component.error()).toContain('Actualisez');
+  expect(component.busy()).toBe(false);
+  http.verify();
+});
 const track = { id: 'one', title: 'One', originalName: 'one.wav', mimeType: 'audio/wav', size: 100, createdAt: '' };
 const playlist: Playlist = { id: 'p', name: 'Mix', version: 3, createdAt: '', updatedAt: '', trackCount: 2, preview: track, tracks: [track, { ...track, id: 'two', title: 'Two' }] };
 const dialog = () => ({ close: vi.fn(), showModal: vi.fn() }) as unknown as HTMLDialogElement;

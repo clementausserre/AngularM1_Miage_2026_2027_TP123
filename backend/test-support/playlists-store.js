@@ -1,7 +1,7 @@
+import { matches } from './memory-model.js';
 // Test-only adapter: real Mongoose schemas, isolated in-memory persistence.
 export function installPlaylistsStore(Playlist) {
   const rows = new Map();
-  const matches = (row, filter) => Object.entries(filter).every(([key, value]) => String(row[key]) === String(value));
   const query = get => {
     let skip = 0, limit = Infinity;
     const result = () => { const value = get(); return Array.isArray(value) ? value.slice(skip, skip + limit) : value; };

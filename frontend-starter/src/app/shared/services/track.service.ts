@@ -8,10 +8,14 @@ import { Track } from '../models/track.model';
 export class TrackService {
   private readonly http = inject(HttpClient);
 
-  list(page = 1, limit = 5) {
+  list(page = 1, limit = 5, scope: 'mine' | 'friends' = 'mine') {
     return this.http.get<Page<Track>>('/api/tracks', {
-      params: { page, limit },
+      params: { page, limit, ...(scope === 'friends' ? { scope } : {}) },
     });
+  }
+
+  setVisibility(id: string, visibility: 'private' | 'friends') {
+    return this.http.put<Track>(`/api/tracks/${id}/visibility`, { visibility });
   }
 
   upload(file: File, title: string, cover?: File | null) {

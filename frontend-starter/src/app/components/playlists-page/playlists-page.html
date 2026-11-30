@@ -4,7 +4,7 @@
     @if (!id()) { <button type="button" class="light" (click)="openCreate(createDialog)">+ Nouvelle playlist</button> }
   </div>
   <div class="toolbar">
-    @if (id()) { <a routerLink="/playlists">← Toutes mes playlists</a> } @else { <p>Vos sélections personnelles</p> }
+    @if (id()) { <a routerLink="/playlists">← Toutes mes playlists</a> } @else { <p>Vos playlists et celles partagées par vos amis</p> }
     <button type="button" class="secondary" [disabled]="busy() || loading()" (click)="load()">Actualiser</button>
   </div>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
@@ -14,10 +14,23 @@
     <div class="playlist-toolbar">
       <button type="button" [class.secondary]="shuffled()" [attr.aria-pressed]="!shuffled()" [disabled]="!playlist.tracks.length || busy()" (click)="player.playPlaylist(playlist)">▶ Tout lire</button>
       <button type="button" [class.secondary]="!shuffled()" [attr.aria-pressed]="shuffled()" [disabled]="!playlist.tracks.length || busy()" (click)="player.playPlaylist(playlist, 0, true)">⇄ Lecture aléatoire</button>
-      <a routerLink="/tracks" class="button-link secondary">+ Ajouter des morceaux</a>
+      @if (playlist.canEdit !== false) { <a routerLink="/tracks" class="button-link secondary">+ Ajouter des morceaux</a> }
+      @if (playlist.isOwner !== false) {
       <button type="button" class="secondary" [disabled]="busy()" (click)="startRename()">Renommer</button>
-      <button type="button" class="danger" [disabled]="busy()" (click)="requestDelete(playlist, deleteDialog)">Supprimer la playlist</button>
+      <button type="button" class="danger" [disabled]="busy()" (click)="requestDelete(playlist, deleteDialog)">Supprimer la playlist</button> }
     </div>
+    <p class="hint">{{ playlist.visibility === 'friends' ? 'Visible par les amis du propriétaire' : 'Privée' }} · {{ playlist.collaborative ? 'Collaborative' : 'Lecture seule pour les amis' }}</p>
+    @if (playlist.isOwner !== false) {
+      <form (submit)="$event.preventDefault(); setSharing(shareWithFriends.value ? 'friends' : 'private', collaboration.value)">
+      <fieldset [disabled]="busy()" class="sharing">
+        <legend>Partage de la playlist</legend>
+        <label><input type="checkbox" [formControl]="shareWithFriends" /> Visible par mes amis</label>
+        @if (shareWithFriends.value) { <label><input type="checkbox" [formControl]="collaboration" /> Mes amis peuvent ajouter, retirer et réordonner les morceaux</label> }
+        <p>Les morceaux privés restent visibles uniquement par leur propriétaire. Partagez aussi les morceaux depuis la bibliothèque.</p>
+        <button type="submit" [disabled]="busy()">Enregistrer le partage</button>
+      </fieldset>
+      </form>
+    }
     @if (editing()) {
       <form class="rename" (submit)="$event.preventDefault(); rename()"><label for="playlist-name">Nom de la playlist</label><input id="playlist-name" [formControl]="name" maxlength="100" /><div class="actions"><button type="submit" [disabled]="busy() || name.invalid || !name.value.trim()">Enregistrer</button><button type="button" class="secondary" [disabled]="busy()" (click)="editing.set(false)">Annuler</button></div></form>
     }
@@ -29,11 +42,11 @@
             <span class="position">{{ i + 1 }}</span><app-track-cover [trackId]="track.id" [version]="track.cover?.version ?? null" [compact]="true" />
             <span class="track-identity"><strong>{{ track.title }}</strong><small>{{ track.originalName }}</small></span><span aria-hidden="true">▶</span>
           </button>
-          <div class="track-actions">
+          @if (playlist.canEdit !== false) { <div class="track-actions">
             <button type="button" class="secondary" [disabled]="busy() || i === 0" (click)="move(i, -1)" [attr.aria-label]="'Monter ' + track.title" title="Monter">↑</button>
             <button type="button" class="secondary" [disabled]="busy() || i === playlist.tracks.length - 1" (click)="move(i, 1)" [attr.aria-label]="'Descendre ' + track.title" title="Descendre">↓</button>
             <button type="button" class="secondary" [disabled]="busy()" (click)="removeTrack(track.id)" [attr.aria-label]="'Retirer ' + track.title + ' de la playlist'">Retirer</button>
-          </div>
+          </div> }
         </li>
       } @empty { <li class="empty"><h2>Votre sélection vous attend</h2><p>Retrouvez vos morceaux dans la bibliothèque pour remplir cette playlist.</p><a routerLink="/tracks">Ouvrir la bibliothèque</a></li> }
     </ol>
@@ -47,7 +60,7 @@
             @else { <div class="placeholder" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h12M4 10h10M4 15h6M17 18V9l4 1"/><ellipse cx="14" cy="19" rx="3" ry="2"/></svg></div> }
             <h2>{{ playlist.name }}</h2><p>{{ playlist.trackCount }} morceau(x)</p>
           </a>
-          <button type="button" class="secondary" [disabled]="busy()" (click)="requestDelete(playlist, deleteDialog)" [attr.aria-label]="'Supprimer la playlist ' + playlist.name">Supprimer</button>
+          @if (playlist.isOwner !== false) { <button type="button" class="secondary" [disabled]="busy()" (click)="requestDelete(playlist, deleteDialog)" [attr.aria-label]="'Supprimer la playlist ' + playlist.name">Supprimer</button> }
         </article>
       } @empty { <div class="empty"><h2>Votre première playlist commence ici</h2><p>Un nom, vos morceaux préférés et un ordre qui vous ressemble.</p><button type="button" (click)="openCreate(createDialog)">Créer une playlist</button></div> }
     </div>

@@ -29,6 +29,8 @@ export class PlaylistsPageComponent {
   readonly feedback = signal('');
   readonly deleting = signal<PlaylistSummary | null>(null);
   readonly editing = signal(false);
+  readonly shareWithFriends = new FormControl(false, { nonNullable: true });
+  readonly collaboration = new FormControl(false, { nonNullable: true });
   readonly name = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] });
 
   constructor() {
@@ -43,7 +45,7 @@ export class PlaylistsPageComponent {
     const id = this.id();
     if (id) {
       this.request = this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false))).subscribe({
-        next: playlist => this.selected.set(playlist),
+        next: playlist => this.showPlaylist(playlist),
         error: error => { this.selected.set(null); this.error.set(this.message(error)); },
       });
     } else {
@@ -67,6 +69,15 @@ export class PlaylistsPageComponent {
       error: error => this.error.set(this.message(error)),
     });
   }
+  setSharing(visibility: 'private' | 'friends', collaborative: boolean): void {
+    if (this.selected()?.isOwner === false) return;
+    this.update({ visibility, collaborative: visibility === 'friends' && collaborative });
+  }
+  private showPlaylist(playlist: Playlist): void {
+    this.selected.set(playlist);
+    this.shareWithFriends.setValue(playlist.visibility === 'friends');
+    this.collaboration.setValue(playlist.collaborative === true);
+  }
   startRename(): void { this.name.setValue(this.selected()?.name ?? ''); this.editing.set(true); }
   rename(): void { if (this.name.valid && this.name.value.trim()) this.update({ name: this.name.value.trim() }); }
   move(index: number, delta: number): void {
@@ -77,11 +88,11 @@ export class PlaylistsPageComponent {
     this.update({ trackIds: ids });
   }
   removeTrack(id: string): void { this.update({ trackIds: this.selected()?.tracks.filter(track => track.id !== id).map(track => track.id) ?? [] }); }
-  private update(change: { name?: string; trackIds?: string[] }): void {
-    const playlist = this.selected(); if (!playlist || this.busy() || this.loading()) return;
+  private update(change: { name?: string; trackIds?: string[]; visibility?: 'private' | 'friends'; collaborative?: boolean }): void {
+    const playlist = this.selected(); if (!playlist || playlist.canEdit === false || this.busy() || this.loading()) return;
     this.busy.set(true); this.error.set(''); this.feedback.set('');
     this.mutation = this.service.update(playlist.id, playlist.version, change).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
-      next: saved => { this.selected.set(saved); this.editing.set(false); this.feedback.set('Playlist enregistrée.'); },
+      next: saved => { this.showPlaylist(saved); this.editing.set(false); this.feedback.set('Playlist enregistrée.'); },
       error: error => this.error.set(this.message(error)),
     });
   }
@@ -100,6 +111,6 @@ export class PlaylistsPageComponent {
     });
   }
   private message(error: HttpErrorResponse): string {
-    return [400, 404, 409].includes(error.status) && typeof error.error?.message === 'string' ? error.error.message : 'Opération impossible. Vérifiez votre connexion et réessayez.';
+    return [400, 403, 404, 409].includes(error.status) && typeof error.error?.message === 'string' ? error.error.message : 'Opération impossible. Vérifiez votre connexion et réessayez.';
   }
 }

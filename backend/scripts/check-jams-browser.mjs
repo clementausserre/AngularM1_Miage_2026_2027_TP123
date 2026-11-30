@@ -14,6 +14,10 @@ import { User } from '../src/models/User.js';
 import { Jam } from '../src/models/Jam.js';
 import { Friendship } from '../src/models/Friendship.js';
 import { installJamsStore } from '../test-support/jams-store.js';
+import { Track } from '../src/models/Track.js';
+import { Notification } from '../src/models/Notification.js';
+import { Conversation } from '../src/models/Conversation.js';
+import { installMemoryModel } from '../test-support/memory-model.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const previousCwd = process.cwd();
@@ -23,7 +27,7 @@ process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
 const { createApp } = await import('../src/app.js');
 const host = 'a'.repeat(24), guest = 'b'.repeat(24);
 const users = [{ _id: host, name: 'Hôte test' }, { _id: guest, name: 'Ami test' }];
-mock.method(User, 'findById', () => ({ select: async () => ({ sessionVersion: 0 }) }));
+mock.method(User, 'findById', id => ({ select: async () => new User({ _id: id, name: id === host ? 'Host' : 'Guest', email: 'test@example.test', passwordHash: 'test', sessionVersion: 0 }) }));
 mock.method(User, 'find', filter => ({ select: () => ({ lean: async () => users.filter(user => filter._id.$in.map(String).includes(user._id)) }) }));
 mock.method(User, 'exists', async filter => users.some(user => user._id === String(filter._id)));
 mock.method(Friendship, 'findOne', () => ({ lean: async () => ({ status: 'accepted' }) }));
@@ -34,6 +38,18 @@ mock.method(Friendship, 'find', () => {
   return query;
 });
 installJamsStore({ mock }, Jam);
+for (const model of [Track, Notification, Conversation]) installMemoryModel({ mock }, model);
+const { UPLOADS } = await import('../src/middleware/track-upload.js');
+await fs.mkdir(UPLOADS, { recursive: true });
+const wav = Buffer.alloc(44 + 16000 * 120);
+wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8);
+wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
+await fs.writeFile(path.join(UPLOADS, 'jam.wav'), wav);
+const tracks = [];
+for (const title of ['Jam first', 'Jam second']) tracks.push(await Track.create({ ownerId: host, visibility: 'friends', title,
+  originalName: 'jam.wav', storedName: 'jam.wav', mimeType: 'audio/wav', size: wav.length }));
 const app = createApp(), dist = path.join(root, 'frontend-starter/dist/gpc/browser');
 app.use(express.static(dist));
 app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
@@ -116,6 +132,36 @@ try {
   await waitFor(() => owner.has('Participants · 2'), 'Host sees membership');
   await friend.call('Page.reload');
   await waitFor(() => friend.has('Participants · 2'), 'Membership survives reload');
+  await owner.click('Choisir mes morceaux');
+  await waitFor(() => owner.has('Jam first'), 'Music picker');
+  for (const title of ['Jam first', 'Jam second']) {
+    await owner.evaluate(`(() => { const row = [...document.querySelectorAll('app-jam-session .choices li')].find(row => row.textContent.includes(${JSON.stringify(title)})); row.querySelector('button').click(); })()`);
+    await waitFor(() => owner.evaluate(`!![...document.querySelectorAll('app-jam-session ol li')].find(row => row.textContent.includes(${JSON.stringify(title)}))`), 'Queued ' + title);
+  }
+  await owner.click('Activer l’écoute'); await friend.click('Activer l’écoute');
+  await owner.click('Lire pour tous');
+  const playing = account => account.evaluate(`(() => { const a = document.querySelector('app-jam-session audio'); return a && !a.paused && a.currentTime > 0; })()`);
+  await waitFor(() => playing(owner), 'Host audio plays');
+  await waitFor(() => playing(friend), 'Friend audio synchronizes');
+  const time = account => account.evaluate(`document.querySelector('app-jam-session audio').currentTime`);
+  assert.ok(Math.abs(await time(owner) - await time(friend)) < 1.5, 'Playback drift');
+  await owner.click('Pause pour tous');
+  await waitFor(() => friend.evaluate(`document.querySelector('app-jam-session audio').paused`), 'Pause reaches friend');
+  await owner.evaluate(`(() => { const input = document.querySelector('#jam-seek'); input.value = '30'; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await owner.click('Déplacer pour tous');
+  await waitFor(async () => Math.abs(await time(friend) - 30) < 0.3, 'Seek reaches friend');
+  await owner.click('Lire pour tous'); await waitFor(() => playing(friend), 'Resume');
+  await friend.call('Page.reload');
+  await waitFor(() => friend.has('Activer l’écoute'), 'Late rejoin');
+  await friend.click('Activer l’écoute');
+  await waitFor(async () => await playing(friend) && Math.abs(await time(owner) - await time(friend)) < 1.5, 'Late join catches up');
+  await owner.click('Morceau suivant');
+  await waitFor(() => friend.evaluate(`document.querySelector('app-jam-session [role=status]').textContent.includes('Jam second')`), 'Next track reaches friend');
+  await waitFor(() => playing(owner), 'Second track starts');
+  await owner.evaluate(`(() => { const input = document.querySelector('#jam-seek'); input.value = '119'; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await owner.click('Déplacer pour tous');
+  await waitFor(() => friend.has('Aucun morceau sélectionné'), 'End of queue stops all');
+  assert.ok(network.some(request => request.url.includes('/tracks/') && request.url.endsWith('/audio')));
   for (const width of [390, 900]) {
     await owner.call('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 500 });
     assert.equal(await owner.evaluate('document.documentElement.scrollWidth <= innerWidth'), true, `Overflow at width ${width}`);
@@ -146,7 +192,7 @@ try {
   assert.ok(network.some(request => request.method === 'PUT' && request.url.endsWith('/membership')));
   assert.ok(network.some(request => request.method === 'DELETE' && request.url.endsWith('/membership')));
   assert.deepEqual(errors, []);
-  console.log('JAMS BROWSER PASS: two isolated accounts, create/invite/accept, participants, reload, departure/cancel/refusal, host closure, authenticated Network requests, mobile/tablet layout; simulated MongoDB.');
+  console.log('JAMS BROWSER PASS: two isolated accounts, invitations, queue, real audio, drift <1.5s, pause/seek/resume/next, late join, automatic end, departure/refusal/closure, authenticated Network, mobile/tablet; simulated MongoDB.');
   await owner.call('Browser.close'); await friend.call('Browser.close');
 } finally {
   sockets.forEach(socket => socket.close());

@@ -30,6 +30,8 @@ export class TracksPageComponent {
   private readonly sync = inject(LibrarySyncService);
   private listRequest?: Subscription;
   readonly player = inject(PlayerService);
+  readonly scope = signal<'mine' | 'friends'>('mine');
+  readonly sharing = signal<string | null>(null);
   readonly tracks = signal<Track[]>([]);
   readonly page = signal(1);
   readonly pages = signal(1);
@@ -111,7 +113,7 @@ export class TracksPageComponent {
       this.error.set('');
       this.loading.set(true);
     }
-    this.listRequest = this.service.list(this.page()).pipe(
+    this.listRequest = this.service.list(this.page(), 5, this.scope()).pipe(
       takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false)),
     ).subscribe({
       next: response => {
@@ -132,6 +134,21 @@ export class TracksPageComponent {
         this.error.set('Impossible de charger les pistes. Vérifiez votre connexion puis réessayez.');
       },
     });
+  }
+
+  changeScope(scope: 'mine' | 'friends'): void {
+    if (this.sharing()) return;
+    this.scope.set(scope); this.page.set(1); this.load();
+  }
+
+  toggleVisibility(track: Track): void {
+    if (this.sharing() || this.scope() !== 'mine') return;
+    this.sharing.set(track.id);
+    this.service.setVisibility(track.id, track.visibility === 'friends' ? 'private' : 'friends')
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.sharing.set(null))).subscribe({
+        next: saved => { this.coverUpdated(saved); this.notify(saved.visibility === 'friends' ? 'Morceau partagé avec vos amis.' : 'Morceau privé.'); },
+        error: () => this.notify('Partage impossible. Réessayez.'),
+      });
   }
 
   refresh(): void {
@@ -245,7 +262,11 @@ export class TracksPageComponent {
     this.snackBar.open(message, 'Fermer', { duration: 5000 });
   }
 
-  play(track: Track): void { this.player.play(track); }
+  play(track: Track): void {
+    if (this.scope() === 'friends') {
+      this.player.playPlaylist({ id: 'friends-library', name: 'Morceaux de mes amis', version: 0, createdAt: '', updatedAt: '', preview: null, trackCount: this.tracks().length, tracks: this.tracks() }, this.tracks().findIndex(item => item.id === track.id));
+    } else this.player.play(track);
+  }
 
   formatSize(bytes: number): string {
     return bytes < 1024 * 1024

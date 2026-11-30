@@ -29,6 +29,19 @@ function setup() {
   return { http, storage, auth: TestBed.inject(AuthService), tracks: TestBed.inject(TrackService) };
 }
 
+it('lists friends tracks and changes visibility through the authenticated API', () => {
+  const { http, tracks } = setup();
+  tracks.list(2, 5, 'friends').subscribe();
+  const list = http.expectOne('/api/tracks?page=2&limit=5&scope=friends');
+  expect(list.request.method).toBe('GET');
+  list.flush({ items: [], page: 2, pages: 2, total: 6, limit: 5 });
+  tracks.setVisibility('abc', 'friends').subscribe();
+  const share = http.expectOne('/api/tracks/abc/visibility');
+  expect(share.request.method).toBe('PUT');
+  expect(share.request.body).toEqual({ visibility: 'friends' });
+  share.flush({ ...track, visibility: 'friends' });
+});
+
 it('AuthService.login() sends POST /api/auth/login with the credentials and stores the token', () => {
   const { http, storage, auth } = setup();
   const user = { id: 'u1', name: 'Demo', email: 'demo@example.com', createdAt: '2026-10-06T10:00:00Z' };

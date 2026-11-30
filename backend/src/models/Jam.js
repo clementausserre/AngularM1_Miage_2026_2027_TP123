@@ -11,6 +11,14 @@ const schema = new mongoose.Schema({
   active: { type: Boolean, required: true, default: true },
   participantIds: userIds,
   invitedIds: userIds,
+  queueTrackIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Track' }], default: [],
+    validate: ids => ids.length <= 100 && new Set(ids.map(String)).size === ids.length },
+  playback: { type: new mongoose.Schema({
+    trackId: { type: mongoose.Schema.Types.ObjectId, ref: 'Track', default: null },
+    playing: { type: Boolean, default: false },
+    positionSeconds: { type: Number, min: 0, max: 86400, default: 0 },
+    updatedAt: { type: Date, default: Date.now },
+  }, { _id: false }), default: () => ({}) },
   version: { type: Number, required: true, default: 0, min: 0, validate: Number.isSafeInteger },
 }, { timestamps: true });
 schema.pre('validate', function () {

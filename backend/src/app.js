@@ -1,3 +1,4 @@
+import { canView, friendsFilter, validVisibility } from './services/sharing-access.js';
 import express from "express";
 import cors from "cors";
 import multer from "multer";
@@ -100,6 +101,7 @@ export function createApp() {
   // accessible via req.body.
   // Il est placé avant les routes pour que toutes les requêtes JSON soient traitées.
   app.use(express.json());
+  app.use('/api/tracks', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
   app.use('/api/friends', friendsRouter(auth));
   app.use('/api/users', userAvatarsRouter(auth));
   app.use('/api/playlists', playlistsRouter(auth));
@@ -245,12 +247,13 @@ export function createApp() {
     }
   });
 
-  /** Retourne une page des pistes appartenant exclusivement à l'utilisateur. */
+  /** Bibliothèque personnelle, ou morceaux partagés par les amis acceptés. */
   app.get("/api/tracks", auth, async (req, res, next) => {
     try {
       const page = Math.max(1, Number(req.query.page) || 1);
       const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 5));
-      const filter = { ownerId: req.auth.sub };
+      if (req.query.scope !== undefined && !['mine', 'friends'].includes(req.query.scope)) return res.status(400).json({ message: 'Visibilité invalide.' });
+      const filter = req.query.scope === 'friends' ? await friendsFilter(req.auth.sub) : { ownerId: req.auth.sub };
 
       console.log(`[tracks] Lecture page=${page}, limit=${limit}, user=${req.auth.sub}`);
 
@@ -294,13 +297,25 @@ export function createApp() {
     }
   });
 
+  app.put('/api/tracks/:id/visibility', auth, (req, res, next) => {
+    if (!validVisibility(req.body?.visibility)) return res.status(400).json({ message: 'Visibilité invalide.' });
+    next();
+  }, async (req, res, next) => {
+    try {
+      const track = await Track.findOneAndUpdate({ _id: req.params.id, ownerId: req.auth.sub },
+        { $set: { visibility: req.body.visibility } }, { new: true, runValidators: true });
+      if (!track) return res.status(404).json({ message: 'Piste inconnue' });
+      res.json(publicTrack(track));
+    } catch (error) { next(error); }
+  });
+
   registerCoverRoutes(app, auth);
 
   /** Metadata for the playing track, including when it is outside the current page. */
   app.get('/api/tracks/:id', auth, async (req, res, next) => {
     try {
-      const track = await Track.findOne({ _id: req.params.id, ownerId: req.auth.sub }).select('-storedName -cover.storedName');
-      if (!track) return res.status(404).json({ message: 'Piste inconnue' });
+      const track = await Track.findOne({ _id: req.params.id }).select('-storedName -cover.storedName');
+      if (!await canView(track, req.auth.sub)) return res.status(404).json({ message: 'Piste inconnue' });
       res.json(publicTrack(track));
     } catch (error) {
       console.error('[tracks] Lecture des métadonnées impossible', { name: error.name });
@@ -308,15 +323,14 @@ export function createApp() {
     }
   });
 
-  /** Envoie le contenu binaire d'une piste après vérification de sa propriété. */
+  /** Envoie le contenu binaire après contrôle de la visibilité. */
   app.get("/api/tracks/:id/audio", auth, async (req, res, next) => {
     try {
       const track = await Track.findOne({
         _id: req.params.id,
-        ownerId: req.auth.sub,
       }).select("+storedName +cover.storedName");
 
-      if (!track) {
+      if (!await canView(track, req.auth.sub)) {
         console.warn(`[tracks] Audio introuvable ou interdit : ${req.params.id}`);
         return res.status(404).json({ message: "Piste inconnue" });
       }

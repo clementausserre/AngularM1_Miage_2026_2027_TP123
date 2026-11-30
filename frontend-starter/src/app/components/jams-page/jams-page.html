@@ -2,31 +2,34 @@
   <div class="heading">
     <p class="eyebrow">SE RETROUVER ENTRE AMIS</p>
     <h1 id="jams-title">{{ selected()?.name || 'Jams entre amis' }}</h1>
-    <p>Créez votre salon et rassemblez vos amis. L’écoute synchronisée sera disponible dans une prochaine étape.</p>
+    <p>Rassemblez vos amis et écoutez une file commune, pilotée par l’hôte.</p>
   </div>
   <div class="toolbar">
     @if (id()) { <a routerLink="/jams">← Mes jams et invitations</a> }
     @else { <a routerLink="/friends">Gérer mes amis</a> }
     <button type="button" class="secondary" [disabled]="busy() || loading()" (click)="load()">Actualiser</button>
   </div>
-  <p class="hint">Actualisation toutes les 10 secondes lorsque cette page est visible.</p>
+  <p class="hint">Salons actualisés toutes les 10 secondes ; lecture et participants toutes les 2 secondes dans une jam.</p>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (feedback()) { <p class="feedback" role="status">{{ feedback() }}</p> }
   @if (loading() && !selected() && !items().length) { <p role="status">Chargement…</p> }
 
   @if (selected(); as jam) {
+    @if (jam.playback) { <app-jam-session [jam]="jam" [connected]="!error()" (updated)="updateState($event)" (refresh)="load()" /> }
     <div class="columns">
       <section class="panel" aria-labelledby="participants-title">
         <h2 id="participants-title">Participants · {{ jam.participants.length }}</h2>
         <p>Hôte : {{ jam.host.name }}</p>
         <ul>
           @for (person of jam.participants; track person.id) {
-            <li><strong>{{ person.name }}</strong><span>{{ person.id === jam.host.id ? 'Hôte' : 'Participant' }}</span></li>
+            <li><strong>{{ person.name }}</strong><span>{{ person.id === jam.host.id ? 'Hôte' : 'Participant' }}</span>
+              @if (jam.role === 'host' && person.id !== jam.host.id) { <button type="button" class="secondary" [disabled]="busy()" (click)="removeMember(person.id)" [attr.aria-label]="'Retirer ' + person.name + ' de la jam'">Retirer</button> }
+            </li>
           }
         </ul>
         @if (jam.role === 'host' && jam.invitations.length) {
           <h3>Invitations en attente · {{ jam.invitations.length }}</h3>
-          <ul>@for (person of jam.invitations; track person.id) { <li>{{ person.name }}<span>En attente</span></li> }</ul>
+          <ul>@for (person of jam.invitations; track person.id) { <li>{{ person.name }}<span>En attente</span><button type="button" class="secondary" [disabled]="busy()" (click)="removeMember(person.id)" [attr.aria-label]="'Annuler l’invitation de ' + person.name">Annuler l’invitation</button></li> }</ul>
         }
         @if (confirmingLeave()) {
           <div class="confirmation" role="group" aria-label="Confirmation de départ">

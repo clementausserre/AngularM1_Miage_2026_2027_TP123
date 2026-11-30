@@ -2,6 +2,72 @@
 
 Base : `/api`. Sauf inscription et connexion, envoyer `Authorization: Bearer <token>`.
 
+## Partage entre amis et playlists collaboratives — 30 novembre 2026
+
+Cette section remplace les restrictions « propriétaire uniquement » des lectures
+décrites dans les sections historiques ci-dessous. Les écritures sur les fichiers
+et la suppression des morceaux restent réservées au propriétaire.
+
+`Track.visibility` et `Playlist.visibility` valent `private` ou `friends`.
+Les anciens documents sans ce champ restent privés, sans migration.
+`friends` donne accès à **tous les amis acceptés du propriétaire**, dans les deux
+sens de la relation ; une demande en attente ne donne aucun accès. Le contrôle
+est refait à chaque requête : retirer l'amitié ou rendre la ressource privée
+révoque les prochains accès. Les octets déjà téléchargés ne peuvent pas être
+retirés du navigateur. Aucun lien public ni partage anonyme n'est créé.
+
+Toutes les routes ci-dessous exigent un JWT valide. Les identifiants sont des
+ObjectId ; une ressource absente ou invisible renvoie `404 {message}`.
+
+| Méthode | URL | Paramètres / corps | Réponse |
+|---|---|---|---|
+| GET | `/api/tracks` | `page`, `limit` inchangés ; `scope=mine` (défaut) ou `friends` | `200 Page<Track>` ; `friends` contient uniquement les morceaux partagés par les amis acceptés, sans les siens |
+| PUT | `/api/tracks/:id/visibility` | JSON `{visibility:"private"\|"friends"}`, propriétaire uniquement | `200 Track` avec la visibilité enregistrée |
+| GET | `/api/tracks/:id` | Aucun corps/query | `200 Track` si visible |
+| GET | `/api/tracks/:id/audio` | Aucun corps/query | Flux audio si visible |
+| GET | `/api/tracks/:id/cover` | Aucun corps/query | Image WebP si visible, `404` sans couverture |
+| GET | `/api/playlists` | `page` entier 1..100000, défaut 1 | `200 Page<PlaylistSummary>` ; playlists personnelles et partagées par les amis, 12 par page |
+| POST | `/api/playlists` | JSON `{name}`, 1..100 caractères après trim | `201 Playlist`, privée et non collaborative |
+| GET | `/api/playlists/:id` | Aucun corps/query | `200 Playlist` si visible |
+| PUT | `/api/playlists/:id` | JSON `{version,name?,trackIds?,visibility?,collaborative?}`, au moins un changement | `200 Playlist`, version incrémentée |
+| POST | `/api/playlists/:id/tracks` | JSON `{trackId}` | `200 Playlist`, ajout idempotent d'un morceau visible par l'éditeur |
+| DELETE | `/api/playlists/:id` | Aucun corps/query ; propriétaire uniquement | `204`, morceaux conservés |
+
+`PlaylistSummary` ajoute `ownerId`, `visibility`, `collaborative` (booléen),
+`isOwner` et `canEdit` aux champs existants. `Playlist` ajoute toujours `tracks`.
+Le propriétaire peut renommer, modifier l'ordre, partager et supprimer. Un ami
+peut lire ; lorsque `collaborative=true`, il peut aussi ajouter, retirer et
+réordonner les morceaux, mais pas renommer, supprimer ou gérer le partage.
+Passer en privé désactive la collaboration. Activer explicitement la
+collaboration sur une playlist privée renvoie `400`.
+
+Les permissions de chaque morceau restent indépendantes de la playlist :
+`tracks`, `preview` et `trackCount` ne révèlent que les morceaux visibles par
+le lecteur. Ajouter un morceau privé ne le partage pas automatiquement.
+Lors d'un remplacement de `trackIds`, les références devenues invisibles à
+l'éditeur sont conservées après les morceaux réordonnés. Elles comptent dans
+la limite de 200 ; les références supprimées sont nettoyées au prochain ajout.
+Les identifiants fournis doivent être distincts et accessibles. Les écritures
+utilisent la version pour éviter d'écraser une modification concurrente (`409`).
+
+Likes (`PUT/DELETE /api/tracks/:id/like`, `GET /api/likes`,
+`GET /api/likes/summary`), commentaires (`GET/POST /api/tracks/:id/comments`)
+et écoutes (`POST /api/plays`) utilisent désormais ces mêmes droits de lecture,
+sans changement des paramètres ni formats de réponse. `GET /api/plays/stats`
+peut afficher les morceaux partagés écoutés ; les métadonnées devenues
+inaccessibles valent `null`, les compteurs d'écoutes restent conservés.
+
+Erreurs JSON `{message}` : `400` visibilité, collaboration, contenu ou pagination
+invalide ; `401` session absente/invalide ; `403` playlist visible mais opération
+non autorisée ; `404` ressource absente/invisible ou mutation d'une ressource
+réservée à son propriétaire ; `409` version dépassée ; `500` erreur interne ;
+`503` vérification de session indisponible. Aucun nom de stockage n'est exposé.
+
+L'interface actualise les playlists sur demande ; ce n'est pas une édition en
+temps réel. Le lecteur garde la copie de l'ordre prise au lancement. Le partage
+des morceaux notifie les autres onglets du même navigateur via le mécanisme de
+synchronisation existant.
+
 Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utilise Mongoose et MongoDB. MongoDB conserve les utilisateurs et métadonnées ; les octets des fichiers audio restent sur le disque du serveur.
 
 | Méthode | Route | Requête | Réponse principale |
@@ -410,11 +476,79 @@ avant acceptation ou écriture concurrente ; `500` erreur interne ; `503`
 vérification de session indisponible.
 
 Le frontend actualise les salons/invitations toutes les 10 secondes quand la
-page Jams est visible, hors mutation ou confirmation de départ, et propose
-Actualiser. La liste d’amis est paginée avec une actualisation manuelle. Cette
-étape ne fournit ni événements WebSocket, ni file audio partagée, ni lecture
-synchronisée, ni nouveaux droits d’accès aux fichiers. Les index sont préparés
-au démarrage avant l’ouverture du serveur.
+page Jams est visible et propose Actualiser. Le détail d'une jam est actualisé
+toutes les 2 secondes, hors mutation des membres. Les index sont préparés au
+démarrage avant l’ouverture du serveur.
+
+### Jams — file musicale et écoute commune (30 novembre 2026)
+
+Toutes les routes suivantes exigent un JWT et une session valide ; les identités
+proviennent du JWT. Réponses `Cache-Control: private, no-store`. `:id` et
+`:trackId` / `:userId` sont des ObjectId. Aucun accès anonyme.
+
+| Méthode | URL | Paramètres / corps | Succès |
+|---|---|---|---|
+| GET | `/api/jams/:id` | Aucun corps/query ; participant actif | `200 Jam` enrichi de l'état musical |
+| PUT | `/api/jams/:id/queue` | JSON `{version,trackIds}` ; hôte uniquement | `200 JamState` |
+| PUT | `/api/jams/:id/playback` | JSON `{version,action,trackId?,positionSeconds?}` ; hôte uniquement | `200 JamState` |
+| GET | `/api/jams/:id/tracks/:trackId/audio` | Aucun corps/query ; participant actif, morceau dans la file | Flux audio |
+| GET | `/api/jams/:id/tracks/:trackId/cover` | Même contrôle que l'audio | Image WebP, ou `404` sans couverture |
+| DELETE | `/api/jams/:id/members/:userId` | Aucun corps/query ; hôte uniquement, cible différente de soi | `204` : retire le participant ou annule son invitation |
+
+`JamState` est `{version,queue:Track[],playback,serverTime}`. `GET /:id` ajoute
+ces champs au `Jam` existant. `playback` contient `{trackId:string|null,
+playing:boolean,positionSeconds:number,updatedAt:ISODate}` ; `serverTime` est
+l'heure du serveur au moment de la réponse. Les fichiers internes restent privés.
+La collection `jams` ajoute `queueTrackIds` et `playback`, avec une file vide et
+une lecture arrêtée par défaut ; les salons existants restent compatibles.
+
+La file contient au plus 100 identifiants distincts. Seuls les morceaux de
+l'hôte avec `visibility=friends` peuvent y figurer. Les participants de la jam
+peuvent écouter via les routes de jam, y compris si l'amitié a ensuite été
+retirée (l'appartenance au salon est conservée selon le contrat existant).
+Le propriétaire choisit ainsi explicitement les morceaux diffusables ; un
+morceau privé n'est jamais diffusé. Un invité qui n'a pas accepté n'a aucun accès.
+Retirer un participant, fermer la jam, rendre un morceau privé ou le supprimer
+coupe les prochains accès et le lecteur réagit à l'actualisation suivante.
+Les octets déjà téléchargés ne peuvent pas être récupérés à distance.
+
+Commandes de lecture :
+- `select` exige `trackId` dans la file accessible : sélection en pause à 0 s ;
+- `play` reprend la sélection, ou commence le premier morceau disponible ;
+- `pause` enregistre la position atteinte selon l'horloge du serveur ;
+- `seek` exige `positionSeconds`, nombre fini de 0 à 86400, et conserve
+  l'état lecture/pause ;
+- `next` passe au suivant en conservant l'état lecture/pause, et arrête
+  la lecture à la fin de la file.
+
+Remplacer/réordonner la file conserve la lecture courante si le morceau reste
+présent ; retirer le morceau courant remet la lecture à l'arrêt. Un morceau
+devenu privé ou supprimé est omis des métadonnées et sa sélection est renvoyée
+à l'arrêt. Chaque commande compare la version fournie à la version serveur
+et incrémente cette dernière atomiquement, y compris face aux changements de
+participants. Un conflit ne rejoue pas automatiquement la commande.
+
+Erreurs JSON `{message}` : `400` version, action, identifiants, file ou position
+invalide, tentative de retirer soi-même par la route de modération ; `401`
+session invalide ; `404` jam/morceau/membre inaccessible, cible absente,
+commande réservée à l'hôte ou absence de morceau disponible ; `409` version
+dépassée ou mutation concurrente ; `500` erreur interne ; `503` vérification
+de session indisponible. Les routes de membres précédentes restent compatibles.
+
+Le navigateur utilise une horloge monotone et l'heure serveur, avec une
+estimation de la demi-latence HTTP, pour rattraper une lecture après téléchargement
+ou arrivée tardive. Un écart supérieur à 0,75 s est corrigé pendant la lecture.
+Chaque appareil doit activer son écoute ; un blocage de lecture automatique
+affiche un bouton de reprise. Un défaut de connexion signalé arrête l'écoute
+locale, qui peut être réactivée après retour du serveur. Quitter la page libère
+le Blob et arrête le son, sans retirer le membre du salon. L'hôte doit garder
+la page et l'écoute actives pour déclencher automatiquement le morceau suivant.
+Les participants contrôlent leur volume et peuvent couper uniquement leur son.
+
+La synchronisation utilise du polling HTTP (environ 2 s), sans WebSocket ni
+microphone/WebRTC. La latence réseau et les restrictions des onglets en
+arrière-plan peuvent retarder les commandes : cette fonction sert à l'écoute
+commune, pas au jeu instrumental à distance avec synchronisation précise.
 
 ## Réseau social — Messagerie privée
 

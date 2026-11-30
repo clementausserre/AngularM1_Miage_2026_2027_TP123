@@ -1,3 +1,4 @@
+import { canView } from '../services/sharing-access.js';
 import { Router } from 'express';
 import { isObjectIdOrHexString } from 'mongoose';
 import { Play, MAX_PLAY_DURATION_SECONDS } from '../models/Play.js';
@@ -75,9 +76,9 @@ export function playsRouter(auth) {
     }
     const me = req.auth.sub;
     try {
-      // Pour l'instant seules ses propres pistes sont lisibles ; à élargir avec la visibilité des pistes.
-      const track = await Track.findOne({ _id: trackId, ownerId: me }).select('ownerId').lean();
-      if (!track) return res.status(404).json({ message: 'Piste inconnue' });
+      // Une écoute n'est acceptée que si le morceau reste visible au moment de la requête.
+      const track = await Track.findOne({ _id: trackId }).select('ownerId visibility').lean();
+      if (!await canView(track, me)) return res.status(404).json({ message: 'Piste inconnue' });
       const recent = await Play.exists({ userId: me, trackId, createdAt: { $gt: new Date(Date.now() - DUPLICATE_WINDOW_MS) } });
       if (recent) {
         console.info(`[plays] Écoute ignorée (doublon récent) pour ${trackId}`);
@@ -108,10 +109,11 @@ export function playsRouter(auth) {
         .sort({ createdAt: -1 }).limit(MAX_PLAYS_READ).select('trackId durationSeconds createdAt').lean();
       const stats = computeStats(plays, { days, timeZone, now });
       const tracks = stats.top.length
-        ? await Track.find({ _id: { $in: stats.top.map(item => item.trackId) }, ownerId: me })
+        ? await Track.find({ _id: { $in: stats.top.map(item => item.trackId) } })
           .select('-storedName -cover.storedName').lean()
         : [];
-      const byId = new Map(tracks.map(track => [String(track._id), publicTrack(track)]));
+      const visible = (await Promise.all(tracks.map(async track => await canView(track, me) ? track : null))).filter(Boolean);
+      const byId = new Map(visible.map(track => [String(track._id), publicTrack(track)]));
       res.json({
         days, timeZone,
         totalPlays: stats.totalPlays, totalSeconds: stats.totalSeconds, distinctTracks: stats.distinctTracks,

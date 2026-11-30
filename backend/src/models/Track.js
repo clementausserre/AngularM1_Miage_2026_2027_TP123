@@ -13,6 +13,7 @@ export function publicTrack(track) {
   return {
     id: String(track._id),
     ownerId: String(track.ownerId),
+    visibility: track.visibility ?? 'private',
     title: track.title,
     originalName: track.originalName,
     mimeType: track.mimeType,
@@ -39,6 +40,7 @@ const schema = new mongoose.Schema(
       index: true,
     },
     title: { type: String, required: true, trim: true },
+    visibility: { type: String, enum: ['private', 'friends'], default: 'private' },
     originalName: { type: String, required: true },
     storedName: { type: String, required: true, select: false },
     mimeType: { type: String, required: true },

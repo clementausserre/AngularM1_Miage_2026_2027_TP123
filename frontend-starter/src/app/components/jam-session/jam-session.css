@@ -1,0 +1,11 @@
+.session { background: white; border: 1px solid #d9e8df; border-radius: 16px; padding: 24px; margin: 20px 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid #d9e8df; }
+li strong, li span { overflow-wrap: anywhere; min-width: 0; }
+ol, ul { padding-left: 20px; }
+fieldset { border: 1px solid #d9e8df; border-radius: 10px; min-width: 0; margin: 16px 0; }
+input[type=number] { width: 110px; }
+input[type=range] { width: 120px; }
+.hint { color: #53665e; font-size: .9rem; line-height: 1.5; }
+[role=alert] { color: #9c2929; }
+@media (max-width: 480px) { .session { padding: 16px; } .actions button { max-width: 100%; } }

@@ -6,11 +6,12 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subscription, finalize, timer } from 'rxjs';
 import { JamService } from '../../shared/services/jam.service';
 import { FriendService } from '../../shared/services/friend.service';
-import { Jam, JamKind, JamSummary } from '../../shared/models/jam.model';
+import { Jam, JamKind, JamSummary, JamState } from '../../shared/models/jam.model';
+import { JamSessionComponent } from '../jam-session/jam-session';
 import { Friendship } from '../../shared/models/friend.model';
 
 @Component({
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [RouterLink, ReactiveFormsModule, JamSessionComponent],
   templateUrl: './jams-page.html',
   styleUrl: './jams-page.css',
 })
@@ -49,8 +50,9 @@ export class JamsPageComponent {
       this.page.set(1); this.confirmingLeave.set(false); this.feedback.set('');
       this.load();
     });
-    timer(10000, 10000).pipe(takeUntilDestroyed()).subscribe(() => {
-      if (this.document.visibilityState === 'visible' && !this.loading() && !this.busy() && !this.confirmingLeave()) this.load(true);
+    timer(2000, 2000).pipe(takeUntilDestroyed()).subscribe(tick => {
+      const refresh = this.id() || (tick % 5 === 4 && this.document.visibilityState === 'visible');
+      if (refresh && !this.loading() && !this.busy()) this.load(true);
     });
   }
 
@@ -62,6 +64,7 @@ export class JamsPageComponent {
     if (id) {
       this.request = this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false))).subscribe({
         next: jam => {
+          if ((jam.version ?? 0) < (this.selected()?.version ?? 0)) return;
           const firstHostLoad = this.selected()?.role !== 'host' && jam.role === 'host';
           this.selected.set(jam); this.error.set('');
           if (firstHostLoad) this.loadFriends(1);
@@ -80,6 +83,10 @@ export class JamsPageComponent {
         error: (error: HttpErrorResponse) => this.error.set(this.message(error)),
       });
     }
+  }
+
+  updateState(state: JamState): void {
+    this.selected.update(jam => jam && state.version >= (jam.version ?? 0) ? { ...jam, ...state } : jam);
   }
 
   changeKind(kind: JamKind): void {
@@ -114,6 +121,11 @@ export class JamsPageComponent {
     const jam = this.selected();
     if (!jam || !this.confirmingLeave()) return;
     this.act(this.service.leave(jam.id), () => { this.kind.set('joined'); void this.router.navigateByUrl('/jams'); });
+  }
+  removeMember(userId: string): void {
+    const jam = this.selected();
+    if (!jam || jam.role !== 'host' || userId === jam.host.id) return;
+    this.act(this.service.removeMember(jam.id, userId), () => { this.feedback.set('Participant ou invitation retiré.'); this.load(); });
   }
   private act(operation: Observable<void>, success: () => void): void {
     if (this.busy()) return;

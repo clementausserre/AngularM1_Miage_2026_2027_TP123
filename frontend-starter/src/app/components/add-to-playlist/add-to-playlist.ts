@@ -30,7 +30,7 @@ export class AddToPlaylistComponent {
     if (this.loading() || this.busy()) return;
     this.loading.set(true); this.error.set('');
     this.service.list(page).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false))).subscribe({
-      next: result => { this.items.set(result.items); this.page.set(result.page); this.pages.set(result.pages); },
+      next: result => { this.items.set(result.items.filter(item => item.canEdit !== false)); this.page.set(result.page); this.pages.set(result.pages); },
       error: () => this.error.set('Impossible de charger vos playlists.'),
     });
   }
