@@ -19,6 +19,7 @@ documents utiles et nos rendus.
   - [TD4 — Lecteur permanent](#td4--lecteur-permanent)
   - [TD4 — Amis](#td4--amis)
   - [TD4 — Playlists personnelles](#td4--playlists-personnelles)
+  - [Vidéo de présentation](#vidéo-de-présentation)
   - [Rendus](#rendus)
   - [Documents de travail](#documents-de-travail)
 
@@ -361,6 +362,18 @@ une persistance simulée et des fichiers WAV temporaires. Il vérifie invitation
 file, lecture réelle, décalage entre lecteurs, pause, déplacement, reprise,
 arrivée tardive, fin automatique et fermeture. Il ne lit pas `.env` et ne se
 connecte pas à Atlas. `CHROME_PATH` permet de préciser l'exécutable Chrome.
+
+## Vidéo de présentation
+
+[▶ Regarder la vidéo de présentation de Guitar Practice Cloud](https://unice-my.sharepoint.com/personal/clement_ausserre_etu_unice_fr/_layouts/15/stream.aspx?id=%2Fpersonal%2Fclement_ausserre_etu_unice_fr%2FDocuments%2FM1%20MIAGE%2FProgrammation%20Web%2Fpresentation-guitar-practice-cloud.mp4)
+(environ 3 minutes, hébergée sur l’espace OneDrive / Stream de l’université).
+
+La vidéo parcourt toute l’application avec des comptes de démonstration, un
+chapitre par fonctionnalité : bibliothèque et lecture, commentaires horodatés,
+partage entre amis, playlists partagées et collaboratives, amis et recherche
+par nom, messagerie privée, notifications, jams, statistiques d’écoute et
+profil. Le détail du travail réalisé et des tests figure dans
+[REPORT.md](REPORT.md).
 
 ## Rendus
 
