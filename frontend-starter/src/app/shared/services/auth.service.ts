@@ -61,10 +61,10 @@ export class AuthService {
       .pipe(filter(() => this.token() === token), tap((user) => this.currentUser.set(user)));
   }
 
-  update(name: string) {
+  update(name: string, bio?: string) {
     const token = this.token();
     return this.http
-      .put<User>('/api/users/me', { name })
+      .put<User>('/api/users/me', { name, ...(bio === undefined ? {} : { bio }) })
       .pipe(filter(() => this.token() === token), tap((user) => this.currentUser.set(user)));
   }
 
@@ -72,6 +72,19 @@ export class AuthService {
     localStorage.removeItem('gpc_token');
     this.token.set(null);
     this.currentUser.set(null);
+  }
+
+  avatar(id: string) {
+    return this.http.get(`/api/users/${id}/avatar`, { responseType: 'blob' });
+  }
+
+  updateAvatar(file: File | null) {
+    const token = this.token();
+    const body = new FormData();
+    if (file) body.append('avatar', file);
+    const request = file ? this.http.put<User>('/api/users/me/avatar', body)
+      : this.http.delete<User>('/api/users/me/avatar');
+    return request.pipe(filter(() => this.token() === token), tap(user => this.currentUser.set(user)));
   }
 
   changePassword(currentPassword: string, newPassword: string) {

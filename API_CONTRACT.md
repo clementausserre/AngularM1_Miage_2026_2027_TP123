@@ -10,8 +10,11 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | POST | `/auth/register` | `{name,email,password}` | `201 {token,user}` |
 | POST | `/auth/login` | `{email,password}` | `200 {token,user}` |
 | GET | `/users/me` | JWT | `200 User` |
-| PUT | `/users/me` | `{name}` + JWT | `200 User` |
+| PUT | `/users/me` | `{name?,bio?}` + JWT, au moins un champ | `200 User` |
 | PUT | `/users/me/password` | `{currentPassword, newPassword}` | `204` |
+| PUT | `/users/me/avatar` | multipart : `avatar` + JWT | `200 User` |
+| DELETE | `/users/me/avatar` | JWT, aucun corps | `200 User` |
+| GET | `/users/:id/avatar` | JWT | image WebP |
 | GET | `/tracks?page=1&limit=5` | JWT | `Page<Track>` |
 | GET | `/tracks/:id` | JWT | `200 Track` (métadonnées uniquement) |
 | POST | `/tracks` | multipart : `audio`, `title`, `cover` facultatif | `201 Track` |
@@ -26,6 +29,21 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 Erreurs courantes : `400` validation, `401` authentification, `404` ressource, `409` email déjà utilisé.
 
 ## Consolidation avant TD4 — 8 octobre 2026
+
+### Profil — bio (30 novembre 2026)
+
+`User` expose aussi `bio: string`, vide pour les comptes existants sans bio.
+`PUT /api/users/me` exige un JWT et accepte `name` et/ou `bio`, sans paramètre
+d'URL ni query. Les champs absents restent inchangés. `name` est une chaîne
+d'au moins 2 caractères après trim ; `bio` une chaîne facultative de 500 unités
+UTF-16 maximum avant trim. Une bio vide efface la précédente. Les sauts de ligne
+sont conservés et le frontend affiche du texte, sans interprétation HTML.
+Seuls ces deux champs sont modifiés, exclusivement sur le compte issu du JWT.
+Réponse `200 User`. Erreurs JSON `{message}` : 400 corps/champs invalides,
+401 session invalide, 404 compte absent, 500 erreur interne, 503 vérification
+de session indisponible. Les anciennes requêtes `{name}` restent compatibles.
+La bio apparaît dans le profil personnel ; elle n'est pas ajoutée aux résultats
+de recherche d'amis. Aucune migration des comptes existants n'est nécessaire.
 
 ### Configuration JWT et inscription
 
@@ -187,7 +205,8 @@ exposé par les listes et recherches d'amis.
 | GET | `/summary` | Aucun | `200 {incoming}` : nombre de demandes reçues en attente |
 | GET | `/` | Query `kind=accepted\|incoming\|outgoing` (défaut accepted), `page` entier de 1 à 100000 (défaut 1) | `200 {items,page,limit:12,total,pages}` |
 | POST | `/lookup` | JSON `{code}` | `200 {user:{id,name},relation:null\|{id,status,direction}}` |
-| POST | `/requests` | JSON `{code}` | `201 {id,status:"pending"}` |
+| GET | `/search` | Query `name` (2..100 caractères après trim), `page` entier 1..100000 (défaut 1) | `200 Page<FriendLookup>`, 12 résultats par page |
+| POST | `/requests` | JSON `{code}` ou `{userId}` (un seul mode) | `201 {id,status:"pending"}` |
 | PUT | `/:id/accept` | Identifiant de relation, aucun corps requis | `204` : destinataire uniquement, demande encore en attente |
 | DELETE | `/:id` | Identifiant de relation, aucun corps | `204` : annulation, refus ou retrait d'un ami |
 
@@ -221,9 +240,68 @@ l'utilisateur vers ses demandes plutôt que renvoyer une seconde demande.
 
 Les index sont initialisés avant l'ouverture du serveur. Aucune route de
 partage de morceaux n'est ajoutée : devenir amis ne change pas les droits
-d'accès aux audios ni aux couvertures. Pas de recherche publique par nom ni
-de notification temps réel : actualisation à la navigation, au retour dans
+d'accès aux audios ni aux couvertures. La recherche par nom exige une session.
+Pas de notification temps réel : actualisation à la navigation, au retour dans
 l'onglet pour la pastille, et par le bouton Actualiser pour les listes.
+
+### Recherche par nom et photos de profil
+
+`GET /api/friends/search?name=Camille&page=1` recherche une partie du nom,
+sans distinction de majuscules/minuscules, en conservant la distinction des
+accents. Les caractères spéciaux sont traités littéralement, jamais comme une
+expression régulière fournie par le client. Le compte connecté est exclu.
+Tri stable par `name` puis `_id` croissants ; les homonymes sont conservés.
+Réponse `{items,page,limit:12,total,pages}` : chaque élément a la forme
+`{user:{id,name,avatarVersion?},relation:null|{id,status,direction}}`.
+La version de photo facultative est aussi exposée dans les listes d'amis et
+la recherche par code. Aucun email ni code ami tiers n'est communiqué.
+
+Après sélection d'un résultat, `POST /api/friends/requests` accepte `{userId}`,
+identifiant MongoDB de la personne. Le demandeur reste déterminé par le JWT.
+L'ancien corps `{code}` reste compatible. Fournir les deux est refusé (400).
+Les mêmes protections contre auto-demandes (400), doublons et demandes croisées
+(409) s'appliquent. Une cible inexistante renvoie 404. Recherche : 400 pour nom
+ou pagination invalide. Pour les deux routes : 401 session invalide, 500 erreur
+interne, 503 vérification de session indisponible. Réponses JSON `{message}`.
+
+Toutes les routes photo exigent un JWT valide et une session non révoquée :
+
+- `PUT /api/users/me/avatar` : aucun paramètre d'URL/query, multipart contenant
+  uniquement un fichier `avatar` obligatoire. Ajoute ou remplace la photo du
+  compte connecté. Réponse `200 User`.
+- `DELETE /api/users/me/avatar` : aucun paramètre ni corps, retire la photo du
+  compte connecté. Réponse `200 User`, également si aucune photo n'existait.
+- `GET /api/users/:id/avatar` : `id` MongoDB d'un utilisateur, aucun query/corps.
+  Tout utilisateur connecté peut lire une photo de profil, même sans relation
+  d'amitié. Réponse `200` binaire `image/webp`, `X-Content-Type-Options: nosniff`.
+
+`User` conserve ses champs et ajoute `avatarVersion: string|null`, y compris
+dans les réponses de connexion, inscription et modification du nom. Les comptes
+existants n'ont pas besoin de migration. Le schéma stocke `avatar.version` et
+`avatar.storedName` ; ce dernier n'est jamais renvoyé au client.
+
+La photo suit le même traitement que les couvertures : JPEG, PNG ou WebP non
+animé, non vide, 5 Mo et 16 millions de pixels maximum ; contrôle du contenu
+réel, orientation, réduction à 800 × 800 maximum sans agrandissement,
+suppression des métadonnées et conversion WebP. Les fichiers utilisent le
+stockage d'images existant `data/uploads/covers` (nom UUID), avec réception
+temporaire dans `.incoming`. MongoDB conserve uniquement la référence.
+Les écritures comparent la version observée pour détecter un remplacement
+concurrent (409). L'ancien fichier est nettoyé après enregistrement ; les
+fichiers temporaires et les nouveaux fichiers non enregistrés sont nettoyés
+en cas d'échec. Un échec de nettoyage est journalisé ; comme pour les couvertures,
+un arrêt brutal peut nécessiter un nettoyage des fichiers orphelins.
+
+Réponses privées `Cache-Control: private, no-store`. Erreurs JSON `{message}` :
+400 fichier absent/invalide/animé, trop grand en pixels ou multipart inattendu ;
+401 session invalide ; 404 utilisateur/photo absent, identifiant invalide ou
+fichier disparu ; 409 modification concurrente ; 413 fichier de plus de 5 Mo ;
+500 erreur interne ; 503 vérification de session indisponible.
+Seules les routes `/me/avatar` permettent l'écriture, sur l'identité du JWT.
+Angular lit les photos via HttpClient avec JWT et libère les URL Blob au
+remplacement, à la destruction du composant et à la déconnexion. Les autres
+onglets et appareils voient la nouvelle photo au prochain chargement des données.
+
 ## TD4 — Playlists personnelles
 
 Base `/api/playlists`. Toutes les routes exigent le JWT et une session valide.

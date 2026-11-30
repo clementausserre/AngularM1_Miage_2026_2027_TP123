@@ -1,0 +1,8 @@
+form { display: grid; gap: .75rem; }
+ul { list-style: none; padding: 0; max-height: 40vh; overflow-y: auto; }
+li { display: flex; align-items: center; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid #ddd; }
+li div { min-width: 0; overflow-wrap: anywhere; }
+li button { display: block; margin-top: .5rem; }
+nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.confirmation { padding: .75rem; background: #eff7f2; border-radius: .5rem; margin-top: 1rem; }
+.error { color: #a82030; }

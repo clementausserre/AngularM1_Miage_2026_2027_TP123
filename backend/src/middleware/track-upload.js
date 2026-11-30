@@ -41,6 +41,11 @@ export const uploadCover = multer({
   limits: { fileSize: MAX_COVER_SIZE, files: 1, fields: 0, parts: 2 },
 }).single('cover');
 
+export const uploadAvatar = multer({
+  storage, fileFilter,
+  limits: { fileSize: MAX_COVER_SIZE, files: 1, fields: 0, parts: 2 },
+}).single('avatar');
+
 /** Attempt every cleanup, including when one file cannot be removed. */
 export async function removeFiles(paths) {
   const results = await Promise.allSettled(paths.filter(Boolean).map(file => fsPromises.unlink(file)));

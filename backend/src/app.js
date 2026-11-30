@@ -19,6 +19,8 @@ import { playsRouter } from './routes/plays.js';
 import { likesRouter } from './routes/likes.js';
 import { Like } from './models/Like.js';
 import { commentsRouter } from './routes/comments.js';
+import { userAvatarsRouter } from './routes/user-avatars.js';
+import { validateProfile } from './middleware/validate-profile.js';
 import { Comment } from './models/Comment.js';
 
 // Ce secret reste côté serveur. Il ne doit jamais être copié dans Angular.
@@ -99,6 +101,7 @@ export function createApp() {
   // Il est placé avant les routes pour que toutes les requêtes JSON soient traitées.
   app.use(express.json());
   app.use('/api/friends', friendsRouter(auth));
+  app.use('/api/users', userAvatarsRouter(auth));
   app.use('/api/playlists', playlistsRouter(auth));
   app.use('/api/jams', jamsRouter(auth));
   app.use('/api/conversations', messagesRouter(auth));
@@ -197,12 +200,12 @@ export function createApp() {
     }
   });
 
-  /** Modifie uniquement le nom de l'utilisateur connecté. */
-  app.put("/api/users/me", auth, async (req, res, next) => {
+  /** Modifie le nom et/ou la bio de l'utilisateur connecté. */
+  app.put("/api/users/me", auth, validateProfile, async (req, res, next) => {
     try {
       const user = await User.findByIdAndUpdate(
         req.auth.sub,
-        { $set: { name: req.body?.name } },
+        { $set: req.profileChanges },
         { new: true, runValidators: true },
       );
 
@@ -211,7 +214,7 @@ export function createApp() {
         return res.status(404).json({ message: "Utilisateur inconnu" });
       }
 
-      console.log(`[user] Nom mis à jour : ${user.id}`);
+      console.log(`[user] Profil mis à jour : ${user.id}`);
       res.json(user.toPublic());
     } catch (error) {
       console.error("[user] Erreur de mise à jour du profil", error);
@@ -382,6 +385,10 @@ export function createApp() {
       return res.status(error.status).json({ message: error.message });
     }
     if (error instanceof multer.MulterError) {
+      if (error.field === 'avatar' || _req.path === '/api/users/me/avatar') {
+        return res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ message:
+          error.code === 'LIMIT_FILE_SIZE' ? 'La photo dépasse la limite de 5 Mo.' : 'Envoyez uniquement une photo dans le champ avatar.' });
+      }
       const tooLarge = error.code === 'LIMIT_FILE_SIZE';
       return res.status(tooLarge ? 413 : 400).json({ message: tooLarge
         ? (error.field === 'cover' ? 'La couverture dépasse la taille autorisée (5 Mo maximum).' : 'Le fichier audio dépasse la limite de 25 Mo.')

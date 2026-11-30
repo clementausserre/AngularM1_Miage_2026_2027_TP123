@@ -2,6 +2,8 @@
 export interface User {
   id: string;
   name: string;
+  bio?: string;
   email: string;
   createdAt: string;
+  avatarVersion?: string | null;
 }

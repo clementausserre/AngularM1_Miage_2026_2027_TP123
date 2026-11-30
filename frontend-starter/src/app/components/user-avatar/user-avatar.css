@@ -1,0 +1,3 @@
+:host { display: inline-block; flex-shrink: 0; }
+.avatar { display: flex; align-items: center; justify-content: center; width: var(--avatar-size, 64px); height: var(--avatar-size, 64px); overflow: hidden; border-radius: 50%; background: #dcece3; color: #245d4c; font-weight: 700; font-size: 1.25rem; }
+img { width: 100%; height: 100%; object-fit: cover; }

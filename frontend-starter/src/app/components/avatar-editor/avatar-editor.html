@@ -1,0 +1,13 @@
+<section aria-labelledby="avatar-title" [attr.aria-busy]="busy()">
+  <h2 id="avatar-title">Photo de profil</h2>
+  <p>Votre photo est visible par les autres utilisateurs, notamment dans la recherche d’amis.</p>
+  <app-cover-picker inputId="profile-avatar" label="Photo de profil" previewAlt="Aperçu de la photo de profil sélectionnée"
+    [disabled]="busy() || disabled()" [resetKey]="resetKey()" (fileChange)="file.set($event); success.set(''); error.set('')" (invalidChange)="invalid.set($event)" />
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  <p role="status">{{ success() }}</p>
+  <div class="actions">
+    <button type="button" [disabled]="busy() || disabled() || !file() || invalid()" (click)="save()">{{ busy() ? 'Enregistrement…' : 'Enregistrer la photo' }}</button>
+    <button type="button" [disabled]="busy() || disabled() || (!file() && !invalid())" (click)="cancel()">Annuler la sélection</button>
+    @if (user().avatarVersion) { <button type="button" [disabled]="busy() || disabled()" (click)="save(true)">Retirer ma photo</button> }
+  </div>
+</section>

@@ -8,6 +8,8 @@ import { coverFileError } from '../../shared/utils/cover-file';
 })
 export class CoverPickerComponent {
   readonly disabled = input(false);
+  readonly label = input('Image de couverture');
+  readonly previewAlt = input('Aperçu de la couverture sélectionnée');
   readonly resetKey = input(0);
   readonly inputId = input.required<string>();
   readonly fileChange = output<File | null>();

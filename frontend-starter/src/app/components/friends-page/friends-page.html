@@ -1,5 +1,5 @@
 <section aria-labelledby="friends-title">
-  <div class="heading"><div><p class="eyebrow">MA COMMUNAUTÉ</p><h1 id="friends-title">Mes amis</h1><p>Retrouvez vos amis grâce à leur code personnel.</p></div>
+  <div class="heading"><div><p class="eyebrow">MA COMMUNAUTÉ</p><h1 id="friends-title">Mes amis</h1><p>Retrouvez vos amis par leur nom ou leur code personnel.</p></div>
     <button type="button" class="add" (click)="openAdd(addDialog)">+ Ajouter un ami</button>
   </div>
   <app-friend-code />
@@ -24,7 +24,7 @@
     <div class="friends-grid">
       @for (item of items(); track item.id) {
         <article class="friend-card">
-          <span class="avatar" aria-hidden="true">{{ initials(item.user.name) }}</span>
+          <app-user-avatar [userId]="item.user.id" [name]="item.user.name" [version]="item.user.avatarVersion" />
           <h2>{{ item.user.name }}</h2>
           <small>{{ kind() === 'accepted' ? 'Ami' : kind() === 'incoming' ? 'Souhaite devenir votre ami' : 'En attente de sa réponse' }}</small>
           <div class="actions">
@@ -42,16 +42,26 @@
   }
 </section>
 <dialog #addDialog aria-labelledby="add-friend-title" (cancel)="$event.preventDefault(); closeAdd(addDialog)">
-  <h2 id="add-friend-title">Ajouter un ami</h2><p>Collez son code, puis vérifiez son nom avant d’envoyer la demande.</p>
+  <h2 id="add-friend-title">Ajouter un ami</h2>
+  <div class="request-tabs" role="group" aria-label="Méthode de recherche">
+    <button type="button" [disabled]="busy()" [attr.aria-pressed]="searchMode() === 'code'" (click)="changeSearchMode('code')">Par code ami</button>
+    <button type="button" [disabled]="busy()" [attr.aria-pressed]="searchMode() === 'name'" (click)="changeSearchMode('name')">Par nom</button>
+  </div>
+  @if (searchMode() === 'name' && addOpen()) {
+    <app-friend-search (busyChange)="busy.set($event)" (sent)="nameRequestSent(addDialog)" />
+  }
+  @if (searchMode() === 'code') {
+  <p>Collez son code, puis vérifiez son nom avant d’envoyer la demande.</p>
   <form (submit)="$event.preventDefault(); search()">
     <label for="friend-code-input">Code ami</label><input id="friend-code-input" [formControl]="code" placeholder="GPC-7K4M-9P2R" maxlength="32" autocomplete="off" spellcheck="false" autofocus />
     <button type="submit" [disabled]="code.invalid || searching() || busy()">{{ searching() ? 'Recherche…' : 'Rechercher' }}</button>
   </form>
   @if (lookupError()) { <p role="alert" class="error">{{ lookupError() }}</p> }
   @if (lookup(); as result) {
-    <div class="result"><span class="avatar" aria-hidden="true">{{ initials(result.user.name) }}</span><strong>{{ result.user.name }}</strong></div>
+    <div class="result"><app-user-avatar [userId]="result.user.id" [name]="result.user.name" [version]="result.user.avatarVersion" /><strong>{{ result.user.name }}</strong></div>
     @if (!result.relation) { <button type="button" [disabled]="busy()" (click)="send(addDialog)">{{ busy() ? 'Envoi…' : 'Envoyer une demande' }}</button> }
     @else { <p role="status">{{ result.relation.status === 'accepted' ? 'Vous êtes déjà amis.' : result.relation.direction === 'incoming' ? 'Cette personne vous a déjà envoyé une demande. Retrouvez-la dans vos demandes reçues.' : 'Votre demande est déjà en attente.' }}</p> }
+  }
   }
   <div class="dialog-actions"><button type="button" class="secondary" [disabled]="busy()" (click)="closeAdd(addDialog)">Fermer</button></div>
 </dialog>

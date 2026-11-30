@@ -184,3 +184,68 @@ Ces fonctionnalités dépassent le TP3, mais leurs tests font partie des suites 
 | `playlists.test.js` | Limites du schéma et doublons ; cycle HTTP des playlists privées, ordre, éditions concurrentes, morceaux supprimés | ✅ |
 | `registration.test.js` | Secret JWT obligatoire ; validation de l'inscription (types, limite de 72 octets UTF-8) avant persistance et hachage | ✅ |
 | `security.test.js` (ajout) | Métadonnées d'une piste : JWT exigé, propriétaire contrôlé, noms de fichiers internes jamais renvoyés | ✅ |
+
+## 10. Photo de profil et recherche d'amis par nom — 30 novembre 2026
+
+Vérification complète : **212 tests frontend réussis** (22 fichiers),
+**69 tests backend réussis**, **build Angular réussi**. Les avertissements
+jsdom sur `HTMLMediaElement.pause/load` déjà présents n'empêchent pas les tests.
+
+| Fichier | Vérifications ajoutées | Observé |
+|---|---|---|
+| `frontend-starter/tests/avatars.spec.ts` | Validation et aperçu local, multipart avec JWT, doubles soumissions, mise à jour du profil partagé, conservation après échec, remplacement/retrait, libération des Blob, annulation à la destruction et déconnexion, réponse d'ancienne session ignorée | ✅ 6 tests |
+| `frontend-starter/tests/friend-search.spec.ts` | Nom invalide, homonymes distincts, confirmation par identifiant, pagination, annulation des recherches obsolètes, absence de résultats, relations existantes, erreurs et conflits | ✅ 4 tests |
+| `backend/test/avatars.test.js` | Schéma et sérialisation publique ; cycle HTTP avec vrais fichiers multipart et Sharp : droits, taille/type/contenu, dimensions, transformation WebP, remplacement, retrait, conflit et nettoyage après échec | ✅ 2 tests |
+| `backend/test/friend-search.test.js` | Recherche partielle sans casse, caractères regex littéraux, validation, pagination, exclusion de soi, données privées absentes, demandes par identifiant, doublons et demandes croisées | ✅ 1 test |
+
+Les tests existants de recherche par code ami et d'édition du nom continuent
+de passer. La persistance est simulée ; aucun test n'utilise MongoDB Atlas.
+Les tests d'images emploient un répertoire temporaire isolé, nettoyé à la fin.
+
+Le parcours Chrome automatisé `backend/scripts/check-profile-friends-browser.mjs`
+a également réussi avec le vrai build Angular et Express : aperçu sans upload,
+enregistrement de photo, persistance au rechargement, remplacement et retrait,
+recherche de deux homonymes, sélection et confirmation, affichage de la demande
+existante. Les événements Network confirment les méthodes/URL et la présence
+de l'authentification pour les photos et les amis. Aucun débordement horizontal
+de page ou de dialogue aux largeurs 390 et 900 pixels ; aucune exception JavaScript.
+Les comptes et MongoDB sont simulés pour ce parcours aussi.
+
+Reproduction depuis la racine, après `npm run build` dans `frontend-starter` :
+
+```bash
+node backend/scripts/check-profile-friends-browser.mjs
+```
+
+Chrome doit être installé ; `CHROME_PATH` permet d'indiquer un autre chemin.
+
+### Correction du message de recherche après installation
+
+Le backend resté lancé avant l'ajout des routes répondait `404 Cannot GET
+/api/friends/search`. Après son redémarrage, la recherche authentifiée renvoie
+200 directement sur le port 3000 et via le proxy Angular sur le port 4200,
+avec la base configurée. Aucune donnée utilisateur n'a été modifiée par cette
+vérification. Le frontend distingue désormais route absente (404), connexion
+impossible, saisie refusée (400) et erreur serveur. Les **8 tests ciblés** de
+`friend-search.spec.ts` passent, ainsi que le build Angular ; les 4 nouveaux cas
+vérifient les messages et la possibilité de réessayer.
+
+### Bio et modification de photo depuis l'avatar
+
+Suites complètes : **220 tests frontend** (23 fichiers) et **72 tests backend**
+réussis, build Angular réussi. Les nouveaux cas de `profile-page.spec.ts` et
+`profile-avatar-dialog.spec.ts` couvrent la bio (chargement, modification,
+effacement, limite de 500 caractères, annulation, conservation après erreur),
+son affichage comme texte et l'ouverture de l'éditeur depuis les initiales.
+Fermer la fenêtre détruit l'éditeur sans perdre les brouillons du profil ;
+la fermeture est bloquée pendant un upload.
+
+`backend/test/profile.test.js` vérifie la validation des types, le schéma,
+la compatibilité des comptes existants et des mises à jour du nom seul,
+les modifications partielles, l'effacement et l'identité issue du JWT.
+
+Le parcours Chrome isolé vérifie l'enregistrement de bio et sa présence après
+rechargement, la fenêtre photo accessible depuis l'avatar, le remplacement et
+le retrait de photo, le retour du focus au bouton et le profil aux largeurs
+390 et 900 pixels. Après l'ajustement du focus, les **16 tests ciblés du profil**,
+le build et le parcours Chrome ont été relancés avec succès.

@@ -1,0 +1,4 @@
+<span class="avatar" aria-hidden="true">
+  @if (url()) { <img [src]="url()" alt="" (error)="url.set('')" /> }
+  @else { {{ initials() }} }
+</span>

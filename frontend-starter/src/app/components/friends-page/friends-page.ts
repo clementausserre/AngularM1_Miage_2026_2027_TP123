@@ -8,8 +8,10 @@ import { FriendService } from '../../shared/services/friend.service';
 import { MessageService } from '../../shared/services/message.service';
 import { FriendKind, FriendLookup, Friendship } from '../../shared/models/friend.model';
 import { FriendCodeComponent } from '../friend-code/friend-code';
+import { UserAvatarComponent } from '../user-avatar/user-avatar';
+import { FriendSearchComponent } from '../friend-search/friend-search';
 
-@Component({ imports: [ReactiveFormsModule, FriendCodeComponent, RouterLink], templateUrl: './friends-page.html', styleUrl: './friends-page.css' })
+@Component({ imports: [ReactiveFormsModule, FriendCodeComponent, RouterLink, UserAvatarComponent, FriendSearchComponent], templateUrl: './friends-page.html', styleUrl: './friends-page.css' })
 export class FriendsPageComponent {
   readonly friends = inject(FriendService);
   private readonly messages = inject(MessageService);
@@ -28,6 +30,8 @@ export class FriendsPageComponent {
   readonly feedback = signal('');
   readonly lookup = signal<FriendLookup | null>(null);
   readonly searching = signal(false);
+  readonly searchMode = signal<'code' | 'name'>('code');
+  readonly addOpen = signal(false);
   readonly lookupError = signal('');
   readonly removeTarget = signal<Friendship | null>(null);
   readonly code = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(32)] });
@@ -59,11 +63,19 @@ export class FriendsPageComponent {
     this.page.set(page); this.load();
   }
   openAdd(dialog: HTMLDialogElement): void {
-    this.code.reset(); this.lookup.set(null); this.lookupError.set(''); dialog.showModal();
+    this.code.reset(); this.lookup.set(null); this.lookupError.set(''); this.addOpen.set(true); dialog.showModal();
   }
   closeAdd(dialog: HTMLDialogElement): void {
     if (this.busy()) return;
-    this.lookupRequest?.unsubscribe(); dialog.close(); this.code.reset();
+    this.lookupRequest?.unsubscribe(); dialog.close(); this.code.reset(); this.addOpen.set(false);
+  }
+  changeSearchMode(mode: 'code' | 'name'): void {
+    if (this.busy()) return;
+    this.code.reset(); this.searchMode.set(mode);
+  }
+  nameRequestSent(dialog: HTMLDialogElement): void {
+    dialog.close(); this.addOpen.set(false); this.kind.set('outgoing'); this.page.set(1);
+    this.feedback.set('Demande envoyée. Votre ami pourra l’accepter depuis ses demandes reçues.'); this.load();
   }
   search(): void {
     if (this.code.invalid || this.busy()) return;
@@ -81,7 +93,7 @@ export class FriendsPageComponent {
       this.busy.set(false); this.code.enable({ emitEvent: false });
     })).subscribe({
       next: () => {
-        dialog.close(); this.lookup.set(null); this.kind.set('outgoing'); this.page.set(1);
+        dialog.close(); this.addOpen.set(false); this.lookup.set(null); this.kind.set('outgoing'); this.page.set(1);
         this.feedback.set('Demande envoyée. Votre ami pourra l’accepter depuis ses demandes reçues.'); this.load();
       },
       error: error => this.lookupError.set(this.message(error, 'La demande n’a pas pu être envoyée. Réessayez.')),

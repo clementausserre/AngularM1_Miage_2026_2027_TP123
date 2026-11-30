@@ -68,7 +68,7 @@ it('trims names, prevents duplicate writes and displays the server-confirmed res
   component.save();
   component.cancel();
   component.load();
-  expect(auth.update).toHaveBeenCalledExactlyOnceWith('Nouveau nom');
+  expect(auth.update).toHaveBeenCalledExactlyOnceWith('Nouveau nom', '');
   expect(auth.profile).toHaveBeenCalledOnce();
   expect(component.form.disabled).toBe(true);
   expect(component.saving()).toBe(true);
@@ -121,4 +121,40 @@ it('cancels the subscription when the page is destroyed', () => {
   loaded.next(original);
   expect(component.user()).toBeNull();
   cleanups.pop();
+});
+
+it('loads, changes and clears the bio without requiring a name change', () => {
+  const { component, loaded, saved, auth } = setup();
+  loaded.next({ ...original, bio: 'Guitariste' }); loaded.complete();
+  expect(component.form.controls.bio.value).toBe('Guitariste');
+  component.form.controls.bio.setValue('  Blues et jazz\nGuitare  '); component.save();
+  expect(auth.update).toHaveBeenCalledExactlyOnceWith(original.name, 'Blues et jazz\nGuitare');
+  saved.next({ ...original, bio: 'Blues et jazz\nGuitare' }); saved.complete();
+  expect(component.hasChanges()).toBe(false);
+  const cleared = new Subject<User>(); auth.update.mockReturnValueOnce(cleared);
+  component.form.controls.bio.setValue(''); component.save();
+  expect(auth.update).toHaveBeenLastCalledWith(original.name, '');
+  cleared.next({ ...original, bio: '' }); cleared.complete();
+  expect(component.user()?.bio).toBe('');
+});
+
+it('validates bio length and restores both fields when cancelling', () => {
+  const { component, auth, resolveLoad } = setup(); resolveLoad();
+  component.form.controls.bio.setValue('x'.repeat(501)); component.save();
+  expect(component.form.controls.bio.invalid).toBe(true); expect(auth.update).not.toHaveBeenCalled();
+  component.form.controls.bio.setValue('x'.repeat(500)); expect(component.form.controls.bio.valid).toBe(true);
+  component.form.controls.name.setValue('Autre nom'); component.cancel();
+  expect(component.form.controls.bio.value).toBe(''); expect(component.form.controls.name.value).toBe(original.name);
+  expect(component.hasEdits()).toBe(false);
+});
+
+it('preserves the bio after an HTTP error and prevents closing the avatar dialog while saving', () => {
+  const { component, saved, resolveLoad } = setup(); resolveLoad();
+  component.form.controls.bio.setValue('Ma bio'); component.save();
+  saved.error(new HttpErrorResponse({ status: 500 })); expect(component.form.controls.bio.value).toBe('Ma bio');
+  const dialog = { showModal: vi.fn(), close: vi.fn() } as unknown as HTMLDialogElement;
+  component.openAvatar(dialog); expect(dialog.showModal).toHaveBeenCalledOnce(); expect(component.avatarOpen()).toBe(true);
+  component.avatarSaving.set(true); component.closeAvatar(dialog); expect(dialog.close).not.toHaveBeenCalled();
+  component.avatarSaving.set(false); component.closeAvatar(dialog); expect(dialog.close).toHaveBeenCalledOnce(); expect(component.avatarOpen()).toBe(false);
+  expect(component.form.controls.bio.value).toBe('Ma bio');
 });

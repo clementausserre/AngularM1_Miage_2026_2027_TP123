@@ -110,6 +110,15 @@ composant → `AuthService` → `HttpClient` → API Express → MongoDB
 - **Profil** (`/profile`) : chargement automatique via `GET /api/users/me`,
   modification du nom (2 caractères minimum) via `PUT /api/users/me`, bouton
   Annuler, messages de succès et d'erreur.
+- **Bio** : texte facultatif de 500 caractères maximum dans le profil,
+  enregistré avec le nom. Vider le champ permet de la retirer.
+- **Photo de profil** : cliquer sur l'avatar (photo ou initiales) à côté du nom
+  pour ouvrir la fenêtre de modification, sélectionner une image, vérifier l'aperçu
+  puis cliquer sur **Enregistrer la photo**. JPEG, PNG ou WebP non animé, 5 Mo
+  maximum ; validation et conversion WebP côté serveur. La photo peut être
+  remplacée ou retirée et apparaît dans le profil, les amis et la recherche.
+  Sans photo, les initiales sont affichées. Aucun changement de dépendance ni
+  migration des comptes ; redémarrer le backend pour charger les nouvelles routes.
 - **Bonus — changement de mot de passe** : section Sécurité du profil,
   `PUT /api/users/me/password` (mot de passe actuel exigé, hachage bcrypt).
   Les anciens JWT sont ensuite refusés et l'utilisateur doit se reconnecter.
@@ -231,9 +240,16 @@ Vérification effectuée le 9 octobre 2026 sur la base configurée : collections
 compte ni fausse relation n'a été ajouté pour cette vérification.
 
 L'onglet **Amis** permet de partager son code personnel, d'ajouter quelqu'un
-par son code, de gérer les demandes reçues/envoyées et de retirer un ami avec
+par son code ou son nom, de gérer les demandes reçues/envoyées et de retirer un ami avec
 confirmation. Le code est aussi disponible dans le profil avec un bouton Copier
 (copie manuelle possible si le navigateur refuse le presse-papiers).
+
+Dans **Ajouter un ami → Par nom**, saisir au moins 2 caractères, rechercher,
+sélectionner une personne puis confirmer l'envoi. La recherche porte sur une
+partie du nom, sans distinction de casse, et affiche 12 résultats par page.
+Les homonymes restent des comptes distincts : le code ami permet de confirmer
+l'identité en cas de doute. Les demandes déjà envoyées/reçues et les amis sont
+signalés ; les emails et les codes personnels des autres utilisateurs restent privés.
 
 Les noms actuels restent inchangés et peuvent être identiques. Les codes
 `GPC-XXXX-XXXX` sont générés par le serveur au premier affichage et stockés dans

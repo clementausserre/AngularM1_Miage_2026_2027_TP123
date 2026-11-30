@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 const schema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, minlength: 2 },
+    bio: { type: String, trim: true, maxlength: 500, default: '' },
     email: {
       type: String,
       required: true,
@@ -18,6 +19,10 @@ const schema = new mongoose.Schema(
     // select:false empêche de renvoyer le hash par défaut dans les requêtes.
     passwordHash: { type: String, required: true, select: false },
     sessionVersion: { type: Number, default: 0, select: false },
+    avatar: { type: new mongoose.Schema({
+      storedName: { type: String, required: true, select: false },
+      version: { type: String, required: true },
+    }, { _id: false }), default: null },
   },
   { timestamps: true },
 );
@@ -64,8 +69,10 @@ schema.methods.toPublic = function () {
   return {
     id: this.id,
     name: this.name,
+    bio: this.bio ?? '',
     email: this.email,
     createdAt: this.createdAt,
+    avatarVersion: this.avatar?.version ?? null,
   };
 };
 

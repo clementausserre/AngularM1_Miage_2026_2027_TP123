@@ -1,0 +1,33 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { afterEach, expect, it, vi } from 'vitest';
+import { ProfilePageComponent } from '../src/app/components/profile-page/profile-page';
+
+afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); });
+it('opens the photo editor only from the avatar button and preserves bio edits on close', () => {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+  const fixture = TestBed.createComponent(ProfilePageComponent), http = TestBed.inject(HttpTestingController);
+  fixture.detectChanges();
+  const user = { id: 'a', name: 'Clément Ausserré', email: 'test@example.com', createdAt: '', bio: '<b>Guitare</b>\nBlues' };
+  http.expectOne('/api/users/me').flush(user); fixture.detectChanges();
+  http.expectOne('/api/friends/code').flush({ code: 'GPC-ABCD-2345' });
+  expect(fixture.nativeElement.querySelector('app-avatar-editor')).toBeNull();
+  expect(fixture.nativeElement.querySelector('.bio-preview').textContent).toContain('<b>Guitare</b>');
+  expect(fixture.nativeElement.querySelector('.bio-preview b')).toBeNull();
+  const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+  dialog.showModal = vi.fn(); dialog.close = vi.fn();
+  const button = fixture.nativeElement.querySelector('button[aria-label="Modifier ma photo de profil"]') as HTMLButtonElement;
+  expect(button.textContent).toContain('CA'); button.click(); fixture.detectChanges();
+  expect(dialog.showModal).toHaveBeenCalledOnce(); expect(dialog.querySelector('app-avatar-editor')).not.toBeNull();
+  fixture.componentInstance.form.controls.bio.setValue('Brouillon');
+  dialog.dispatchEvent(new Event('cancel', { cancelable: true })); fixture.detectChanges();
+  expect(dialog.close).toHaveBeenCalledOnce(); expect(dialog.querySelector('app-avatar-editor')).toBeNull();
+  expect(fixture.componentInstance.form.controls.bio.value).toBe('Brouillon');
+  fixture.componentInstance.save();
+  const save = http.expectOne('/api/users/me'); expect(save.request.method).toBe('PUT');
+  expect(save.request.body).toEqual({ name: user.name, bio: 'Brouillon' });
+  save.flush({ ...user, bio: 'Brouillon' }); fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('.bio-preview').textContent).toBe('Brouillon'); http.verify();
+});

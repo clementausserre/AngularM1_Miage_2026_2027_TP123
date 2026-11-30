@@ -2,7 +2,7 @@
   <div class="page-heading">
     <p class="eyebrow">MON COMPTE</p>
     <h1 id="profile-title">Mon profil</h1>
-    <p class="intro">Consultez les informations de votre compte et personnalisez votre nom.</p>
+    <p class="intro">Personnalisez votre nom, votre bio et votre photo.</p>
   </div>
 
   <article class="card profile-card" [attr.aria-busy]="loading()">
@@ -18,18 +18,29 @@
       </div>
     } @else if (user(); as profile) {
       <div class="identity">
-        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <button #avatarButton type="button" class="avatar-button" aria-label="Modifier ma photo de profil" title="Modifier ma photo de profil"
+          aria-haspopup="dialog" [disabled]="saving() || avatarSaving()" (click)="openAvatar(avatarDialog)">
+          <app-user-avatar [userId]="profile.id" [name]="profile.name" [version]="profile.avatarVersion" />
+          <span class="avatar-edit-icon" aria-hidden="true">✎</span>
+        </button>
         <div class="identity-details">
           <h2>{{ profile.name }}</h2>
           <p class="email">{{ profile.email }}</p>
           <p class="member-since">Membre depuis {{ memberSince() }}</p>
+          @if (profile.bio) { <p class="bio-preview">{{ profile.bio }}</p> }
         </div>
       </div>
 
       <app-friend-code />
+      <dialog #avatarDialog class="avatar-dialog" aria-labelledby="avatar-title" (cancel)="$event.preventDefault(); closeAvatar(avatarDialog)">
+        @if (avatarOpen()) {
+          <app-avatar-editor [user]="profile" (updated)="user.set($event)" (busyChange)="avatarSaving.set($event)" />
+        }
+        <div class="dialog-actions"><button type="button" class="secondary-button" [disabled]="avatarSaving()" (click)="closeAvatar(avatarDialog)">Fermer</button></div>
+      </dialog>
       <div class="profile-editor">
         <h2>Informations personnelles</h2>
-        <p class="description">Votre nom est modifiable. Votre adresse email reste celle utilisée pour vous connecter.</p>
+        <p class="description">Présentez-vous en quelques mots. Votre adresse email reste celle utilisée pour vous connecter.</p>
         <form [formGroup]="form" (ngSubmit)="save()" (input)="clearFeedback()" [attr.aria-busy]="saving()" novalidate>
           <label for="profile-name">Nom affiché</label>
           <input id="profile-name" formControlName="name" autocomplete="name" required
@@ -41,6 +52,13 @@
               <p class="error">Saisissez un nom d’au moins 2 caractères.</p>
             }
           </div>
+          <label for="profile-bio">Bio <span>(facultatif)</span></label>
+          <textarea id="profile-bio" formControlName="bio" rows="4" maxlength="500" placeholder="Vos styles préférés, votre instrument, ce qui vous inspire…"
+            aria-describedby="profile-bio-hint profile-bio-error" [attr.aria-invalid]="form.controls.bio.invalid && form.controls.bio.touched"></textarea>
+          <small id="profile-bio-hint">{{ bio().length }} / 500 caractères</small>
+          <div id="profile-bio-error" aria-live="polite">
+            @if (form.controls.bio.invalid && form.controls.bio.touched) { <p class="error">Votre bio ne doit pas dépasser 500 caractères.</p> }
+          </div>
           @if (saveError()) {
             <p class="feedback error-feedback" role="alert">{{ saveError() }}</p>
           }
@@ -51,7 +69,7 @@
           </div>
           <div class="form-actions">
             <button class="secondary-button" type="button" (click)="cancel()" [disabled]="saving() || !hasEdits()">Annuler</button>
-            <button type="submit" [disabled]="saving() || form.invalid || !hasChanges()">
+            <button type="submit" [disabled]="saving() || avatarSaving() || form.invalid || !hasChanges()">
               {{ saving() ? 'Enregistrement…' : 'Enregistrer les changements' }}
             </button>
           </div>

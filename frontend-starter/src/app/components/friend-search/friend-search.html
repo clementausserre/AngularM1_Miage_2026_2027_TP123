@@ -1,0 +1,31 @@
+<p>Plusieurs personnes peuvent porter le même nom. En cas de doute, demandez leur code ami.</p>
+<form (submit)="$event.preventDefault(); search()">
+  <label for="friend-name-input">Nom de l’utilisateur</label>
+  <input id="friend-name-input" [formControl]="name" maxlength="100" autocomplete="off" aria-describedby="friend-name-hint" />
+  <small id="friend-name-hint">Au moins 2 caractères. Vous pouvez saisir une partie du nom.</small>
+  <button type="submit" [disabled]="name.invalid || loading() || busy()">{{ loading() ? 'Recherche…' : 'Rechercher' }}</button>
+</form>
+@if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+@if (searched()) {
+  <p role="status">{{ total() }} résultat(s)</p>
+  <ul>
+    @for (result of items(); track result.user.id) {
+      <li>
+        <app-user-avatar [userId]="result.user.id" [name]="result.user.name" [version]="result.user.avatarVersion" />
+        <div><strong>{{ result.user.name }}</strong>
+          @if (result.relation; as relation) {
+            <p>{{ relation.status === 'accepted' ? 'Vous êtes déjà amis.' : relation.direction === 'incoming' ? 'Demande reçue : consultez vos demandes.' : 'Demande déjà envoyée.' }}</p>
+          } @else { <button type="button" [disabled]="busy()" [attr.aria-pressed]="selected()?.user?.id === result.user.id" (click)="select(result)">Sélectionner</button> }
+        </div>
+      </li>
+    } @empty { <li>Aucun utilisateur trouvé. Essayez un autre nom ou son code ami.</li> }
+  </ul>
+  @if (pages() > 1) {
+    <nav aria-label="Pagination des résultats"><button type="button" (click)="search(page() - 1)" [disabled]="busy() || page() <= 1">Précédent</button><span>{{ page() }} / {{ pages() }}</span><button type="button" (click)="search(page() + 1)" [disabled]="busy() || page() >= pages()">Suivant</button></nav>
+  }
+}
+@if (selected(); as result) {
+  <div class="confirmation" role="status"><p>Envoyer une demande à <strong>{{ result.user.name }}</strong> ?</p>
+    <button type="button" [disabled]="busy()" (click)="send()">{{ busy() ? 'Envoi…' : 'Confirmer l’envoi' }}</button>
+  </div>
+}
