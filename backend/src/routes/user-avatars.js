@@ -44,7 +44,7 @@ export function userAvatarsRouter(auth) {
   router.get('/:id/avatar', async (req, res, next) => {
     try {
       if (!isObjectIdOrHexString(req.params.id)) return res.status(404).json({ message: 'Photo introuvable.' });
-      const user = await User.findById(req.params.id).select('avatar +avatar.storedName');
+      const user = await User.findById(req.params.id).select('+avatar.storedName');
       if (!user?.avatar) return res.status(404).json({ message: 'Photo introuvable.' });
       res.set('X-Content-Type-Options', 'nosniff').type('image/webp');
       res.sendFile(path.join(COVERS, user.avatar.storedName), error => {
